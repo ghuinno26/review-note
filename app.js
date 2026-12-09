@@ -283,7 +283,7 @@ function gateState(busy,err,ask){
   $("gateNew").querySelectorAll("button").forEach(b=>{b.disabled=busy});
 }
 async function tryPass(pass){
-  if(pass.length<8){gateState(false,"팀 암호는 8자 이상이에요. 다시 확인해 주세요.",false);$("passInput").focus();return}
+  if(pass.length<4){gateState(false,"팀 암호는 4자 이상이에요. 다시 확인해 주세요.",false);$("passInput").focus();return}
   gateState(true,"",false);
   try{
     const code=await keyOf(pass),snap=await getDoc(doc(db,"rooms",code,"meta","info"));
