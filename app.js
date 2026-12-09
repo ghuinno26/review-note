@@ -50,10 +50,10 @@ function create(c,obj){const data=Object.assign({},obj);delete data.id;setDoc(re
 function remove(c,id){const p=pend[id];if(p){clearTimeout(p.timer);delete pend[id]}deleteDoc(refOf(c,id)).catch(werr)}
 function shape(c,id,d){
   const base=c==="docs"
-    ?{type:"etc",title:"",status:"review",dept:"",program:"",date:"",reason:"",done:false,memo:"",items:[],notes:[],by:"",ts:0}
+    ?{type:"etc",title:"",status:"review",dept:"",program:"",date:"",reason:"",done:false,cal:false,memo:"",items:[],notes:[],by:"",ts:0}
     :{date:"",title:"",done:false,by:"",ts:0};
   const o=Object.assign(base,d,{id:id});
-  if(c==="docs"){if(!Array.isArray(o.items))o.items=[];if(!Array.isArray(o.notes))o.notes=[];if(!STATUS[o.status])o.status="review";if(!TYPES.some(t=>t.k===o.type))o.type="etc"}
+  if(c==="docs"){if(!Array.isArray(o.items))o.items=[];if(!Array.isArray(o.notes))o.notes=[];if(!STATUS[o.status])o.status="review";if(!TYPES.some(t=>t.k===o.type))o.type="etc";o.cal=o.cal===true}
   if(pend[id])Object.assign(o,pend[id].patch);
   return o;
 }
@@ -87,7 +87,7 @@ function renderCal(){
   $("calTitle").textContent=m+"월";$("calYear").textContent=y;
   const first=new Date(y,m-1,1),start=new Date(y,m-1,1-first.getDay()),marks={};
   S.events.forEach(e=>{if(!e.done&&e.date){(marks[e.date]=marks[e.date]||{ev:0,docs:[]}).ev++}});
-  S.docs.forEach(d=>{if(!d.done&&d.date){const k=(marks[d.date]=marks[d.date]||{ev:0,docs:[]});if(k.docs.indexOf(d.type)<0)k.docs.push(d.type)}});
+  S.docs.forEach(d=>{if(!d.done&&d.cal&&d.date){const k=(marks[d.date]=marks[d.date]||{ev:0,docs:[]});if(k.docs.indexOf(d.type)<0)k.docs.push(d.type)}});
   const last=new Date(y,m,0),weeks=Math.ceil((first.getDay()+last.getDate())/7);let h="";
   for(let i=0;i<weeks*7;i++){
     const d=new Date(start.getFullYear(),start.getMonth(),start.getDate()+i),k=ymd(d),mk=marks[k];let dots="";
@@ -100,7 +100,7 @@ function renderCal(){
 function renderDay(){
   $("dayTitle").textContent=longDate(ui.sel)+(ui.sel===TODAY?" · 오늘":"");
   const evs=S.events.filter(e=>e.date===ui.sel).sort((a,b)=>(a.ts||0)-(b.ts||0)),open=evs.filter(e=>!e.done),done=evs.filter(e=>e.done);
-  const docs=S.docs.filter(d=>!d.done&&d.date===ui.sel);let h="";
+  const docs=S.docs.filter(d=>!d.done&&d.cal&&d.date===ui.sel);let h="";
   open.forEach(e=>{h+='<li class="ev"><button type="button" class="chk" data-act="evdone" data-id="'+e.id+'" aria-label="'+esc(e.title)+' 완료로 표시">'+CHECK+'</button><span class="txt">'+esc(e.title)+'</span>'+(e.by?'<span class="who">'+esc(e.by)+"</span>":"")+'<button type="button" class="x" data-act="evdel" data-id="'+e.id+'" aria-label="'+esc(e.title)+' 삭제">'+XICON+"</button></li>"});
   docs.forEach(d=>{h+='<li><button type="button" class="ev-doc" data-act="open" data-id="'+d.id+'"><span class="sq '+d.type+'"></span><span class="t">'+esc(d.title||"제목 없는 서류")+"<small>"+typeName(d.type)+" · "+STATUS[d.status]+(d.by?" · "+esc(d.by)+" 등록":"")+"</small></span></button></li>"});
   if(!open.length&&!docs.length)h+='<li class="empty">'+(loaded("events")?"적어 둔 일정이 없어요.":"불러오는 중…")+"</li>";
@@ -163,6 +163,7 @@ function renderSheet(){
   '<div class="fld"><label for="fProg">프로그램</label><input id="fProg" data-f="program" type="text" value="'+esc(d.program)+'" maxlength="60"></div>'+
   '<div class="fld"><label for="fDate">처리일자</label><input id="fDate" data-f="date" type="date" value="'+esc(d.date)+'"></div>'+
   '<div class="fld"><label for="fWhy">반송사유</label><input id="fWhy" data-f="reason" type="text" value="'+esc(d.reason)+'" maxlength="80"></div>'+
+  '<button type="button" class="calrow'+(d.cal?" on":"")+'" data-act="cal" aria-pressed="'+!!d.cal+'"><span class="box">'+CHECK+'</span><span class="ct">달력에 표시<small>체크하면 처리일자 날짜에 달력에 보여요</small></span></button>'+
   "</div>";
   SECS.forEach(s=>{
     const its=d.items.filter(i=>i.sec===s.k),ok=its.filter(i=>i.ok).length;
@@ -352,12 +353,13 @@ document.addEventListener("click",e=>{
     case "tab":ui.tab=b.dataset.k;ui.arch=false;lsSet(KEY+"-tab",ui.tab);renderTabs();renderList();
       tabIntoView();break;
     case "arch":ui.arch=!ui.arch;renderList();break;
-    case "new":d={id:uid(),type:ui.tab,title:"",status:"review",dept:"",program:"",date:TODAY,reason:"",done:false,memo:"",items:[],notes:[],by:ui.name,ts:Date.now()};S.docs.push(d);create("docs",d);renderAll();openDoc(d.id,true);nameHint();break;
+    case "new":d={id:uid(),type:ui.tab,title:"",status:"review",dept:"",program:"",date:TODAY,reason:"",done:false,cal:false,memo:"",items:[],notes:[],by:ui.name,ts:Date.now()};S.docs.push(d);create("docs",d);renderAll();openDoc(d.id,true);nameHint();break;
     case "open":if(ui.people){ui.people=false;renderPeople()}openDoc(id,false);break;
     case "close":closeDoc();break;
     case "done":d=docOf(id);if(d){d.done=true;patch("docs",id,{done:true});ui.open=null;renderAll();toast("완료 보관으로 옮겼어요.",()=>{patch("docs",id,{done:false})})}break;
     case "undone":d=docOf(id);if(d){d.done=false;patch("docs",id,{done:false});renderAll()}break;
     case "status":d=docOf(ui.open);if(d){d.status=b.dataset.k;patch("docs",d.id,{status:d.status});renderAll()}break;
+    case "cal":d=docOf(ui.open);if(d){d.cal=!d.cal;patch("docs",d.id,{cal:d.cal});renderAll();x=$("sheet").querySelector('[data-act="cal"]');if(x)x.focus()}break;
     case "tick":d=docOf(ui.open);if(d){d.items=d.items.map(i=>i.id===id?Object.assign({},i,{ok:!i.ok}):i);patch("docs",d.id,{items:d.items});renderAll()}break;
     case "itdel":d=docOf(ui.open);if(d){d.items=d.items.filter(i=>i.id!==id);patch("docs",d.id,{items:d.items});renderAll()}break;
     case "notedel":d=docOf(ui.open);if(d){d.notes=d.notes.filter(n=>n.id!==id);patch("docs",d.id,{notes:d.notes});renderAll()}break;
