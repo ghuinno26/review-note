@@ -114,6 +114,7 @@ window.__look={P:P,F:F,cur:look,apply:apply};
   <span class="badge warn" id="sync" hidden>연결 중…</span>
   <div class="btns" id="topBtns" hidden>
     <button type="button" class="ghost" data-act="search" hidden>검색</button>
+    <button type="button" class="ghost" data-act="talk" hidden>대화</button>
     <button type="button" class="ghost bell" data-act="feed" hidden>알림<span class="n" id="bellN" hidden>0</span></button>
     <button type="button" class="ghost" data-act="people" hidden>사람별</button>
     <button type="button" class="ghost" data-act="share" hidden>주소 복사</button>
@@ -390,6 +391,21 @@ body.docked .toast{bottom:240px}
 .due.soon{color:var(--s-again-ink);background:var(--s-again)}
 .due.late{color:var(--s-return-ink);background:var(--s-return)}
 .sheet .band .mark{margin-left:auto;margin-right:4px;width:auto;padding:0 10px;font-size:13px;font-weight:600}
+@media (max-width:479px){.top .ghost{padding:0 7px}.top .btns{gap:5px}}
+.sheet.tkbox{height:74%}
+@media (min-width:700px){.sheet.tkbox{height:min(620px,78vh)}}
+.tkbox .sheet-body{gap:8px;flex:1}
+.tkday{margin:6px 0 0;text-align:center;font-size:12px;color:var(--muted)}
+.tk{align-self:flex-start;max-width:86%;background:var(--bg);border-radius:4px 14px 14px 14px;padding:8px 12px}
+.tk.mine{align-self:flex-end;background:var(--accent-soft);border-radius:14px 4px 14px 14px}
+.tk p{margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45}
+.tkh{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.tkh b{font-weight:700;color:var(--ink)}
+.tkh button{margin-left:auto;width:22px;height:22px;display:grid;place-items:center;border-radius:6px;opacity:.6}
+.tkh button:hover{opacity:1;background:var(--paper)}
+.talkbar{flex:none;display:flex;gap:6px;align-items:flex-end;padding:10px 14px 14px;border-top:1px solid var(--line)}
+.talkbar textarea{flex:1;min-width:0;min-height:42px;max-height:120px;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:9px 12px;resize:none;line-height:1.5;font-size:16px;display:block}
+.talkbar .btn{height:42px;padding:0 16px}
 .scrim.attop{align-items:flex-start}
 .scrim.attop .sheet{border-radius:0 0 22px 22px;max-height:74%;animation:none}
 @media (min-width:700px){.scrim.attop{align-items:flex-start;padding-top:9vh}.scrim.attop .sheet{border-radius:22px;max-height:78vh}}
@@ -421,6 +437,6 @@ mark{background:var(--s-again);color:var(--s-again-ink);border-radius:3px;paddin
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script type="module" src="app.js?v=9"></script>
+<script type="module" src="app.js?v=10"></script>
 </body>
 </html>

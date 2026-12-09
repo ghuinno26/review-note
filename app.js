@@ -31,8 +31,8 @@ function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{if(v==null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){}}
 
 const TODAY = ymd(new Date());
-const S = {docs:[],events:[],log:[]};
-const ui = {room:"",tab:"exp",sel:TODAY,month:TODAY.slice(0,7),arch:false,doneEv:false,open:null,isNew:false,confirmDel:false,leaveAsk:false,people:false,feed:false,search:false,q:"",hinted:false,
+const S = {docs:[],events:[],log:[],talk:[]};
+const ui = {room:"",tab:"exp",sel:TODAY,month:TODAY.slice(0,7),arch:false,doneEv:false,open:null,isNew:false,confirmDel:false,leaveAsk:false,people:false,feed:false,search:false,talk:false,q:"",hinted:false,
   name:lsGet(KEY+"-name")||"",nameSkip:lsGet(KEY+"-name-skip")==="1"};
 const tb = lsGet(KEY+"-tab"); if(tb&&TYPES.some(t=>t.k===tb))ui.tab=tb;
 
@@ -64,7 +64,10 @@ function shape(c,id,d){
   return o;
 }
 function connect(){
-  unsub.forEach(f=>f());unsub=[];meta.docs=meta.events=null;failed=null;S.docs=[];S.events=[];S.log=[];setSync();
+  unsub.forEach(f=>f());unsub=[];meta.docs=meta.events=null;failed=null;S.docs=[];S.events=[];S.log=[];S.talk=[];setSync();
+  unsub.push(onSnapshot(query(collection(db,"rooms",ui.room,"talk"),orderBy("ts","desc"),limit(100)),snap=>{
+    S.talk=snap.docs.map(d=>Object.assign({by:"",dev:"",text:"",ts:0},d.data(),{id:d.id})).reverse();if(ui.talk)renderPanel();
+  },err=>{console.error("[검토노트] 대화 불러오기 실패",err)}));
   if(!seen){seen=Date.now();lsSet(KEY+"-seen",String(seen))}
   unsub.push(onSnapshot(query(collection(db,"rooms",ui.room,"log"),orderBy("ts","desc"),limit(60)),snap=>{
     S.log=snap.docs.map(d=>Object.assign({kind:"",by:"",dev:"",ref:"",title:"",ts:0},d.data(),{id:d.id}));renderBell();if(ui.feed)renderPanel();
@@ -197,7 +200,7 @@ function renderList(){
 function typingInSheet(){const a=document.activeElement;return !!(a&&$("sheet").contains(a)&&(a.tagName==="INPUT"||a.tagName==="TEXTAREA"))}
 function renderSheet(){
   const d=docOf(ui.open);
-  if(!d){if(ui.open&&!loaded("docs"))return;ui.open=null;sheetFor=null;$("scrim").hidden=true;document.documentElement.style.overflow=ui.people||ui.feed||ui.search?"hidden":"";return}
+  if(!d){if(ui.open&&!loaded("docs"))return;ui.open=null;sheetFor=null;$("scrim").hidden=true;document.documentElement.style.overflow=ui.people||ui.feed||ui.search||ui.talk?"hidden":"";return}
   const same=sheetFor===d.id,keep={},body0=$("sheet").querySelector(".sheet-body"),top0=same&&body0?body0.scrollTop:0;
   if(same)ADDS.forEach(k=>{const n=$("add-"+k);if(n)keep[k]=n.value});
   sheetFor=d.id;
@@ -304,7 +307,7 @@ function peopleHtml(){
 }
 
 /* ---------- 알림 창 ---------- */
-const FEED={"new":"서류를 등록했어요",edit:"서류를 고쳤어요",item:"검토 사항을 추가했어요",note:"메모를 남겼어요",done:"완료로 표시했어요",undone:"다시 진행 중으로 돌렸어요",del:"서류를 삭제했어요",ev:"일정을 등록했어요",evdone:"일정을 완료로 표시했어요",evdel:"일정을 삭제했어요"};
+const FEED={"new":"서류를 등록했어요",edit:"서류를 고쳤어요",item:"검토 사항을 추가했어요",note:"메모를 남겼어요",done:"완료로 표시했어요",undone:"다시 진행 중으로 돌렸어요",del:"서류를 삭제했어요",ev:"일정을 등록했어요",evdone:"일정을 완료로 표시했어요",evdel:"일정을 삭제했어요",talk:"팀 대화에 글을 남겼어요"};
 function others(){return S.log.filter(l=>l.dev!==DEV)}
 function ro(w){const c=w.charCodeAt(w.length-1)-0xAC00;if(!(c>=0&&c<11172))return "(으)로";const j=c%28;return j===0||j===8?"로":"으로"}
 function feedTime(ms){
@@ -322,7 +325,7 @@ function feedHtml(){
     h+='<ul class="nts">';
     list.forEach(l=>{
       const isEv=l.kind.slice(0,2)==="ev",what=l.kind==="status"?"상태를 '"+(STATUS[l.st]||"")+"'"+ro(STATUS[l.st]||"")+" 바꿨어요":(FEED[l.kind]||"내용을 바꿨어요");
-      const sub=isEv?[l.title,l.date?shortDate(l.date)+" "+DOW[parse(l.date).getDay()]+"요일":""]:[l.title||"제목 없는 서류",typeName(l.type)];
+      const sub=l.kind==="talk"?[l.title]:isEv?[l.title,l.date?shortDate(l.date)+" "+DOW[parse(l.date).getDay()]+"요일":""]:[l.title||"제목 없는 서류",typeName(l.type)];
       h+='<li><button type="button" class="nt'+(l.ts>seen?" new":"")+'" data-act="feedgo" data-id="'+esc(l.id)+'"><span class="dot"></span><span class="b"><strong>'+esc(l.by||"이름 없는 팀원")+"</strong> 님이 "+esc(what)+"<small>"+esc(sub.filter(Boolean).join(" · "))+'</small></span><time>'+feedTime(l.ts)+"</time></button></li>";
     });
     h+="</ul>";
@@ -393,20 +396,40 @@ function searchShell(){
     '<div class="sheet-body" id="srRes" aria-live="polite">'+searchHtml()+"</div>";
 }
 
+/* ---------- 팀 대화 (간단한 메모 주고받기) ---------- */
+function talkHtml(){
+  if(!S.talk.length)return '<p class="empty">아직 남긴 글이 없어요. 팀원에게 전할 말을 아래에 적어 보세요.</p>';
+  let h="",day="";
+  S.talk.forEach(m=>{
+    const t=new Date(m.ts),k=ymd(t),mine=m.dev===DEV;
+    if(k!==day){day=k;h+='<p class="tkday">'+(k===ymd(new Date())?"오늘":longDate(k))+"</p>"}
+    h+='<div class="tk'+(mine?" mine":"")+'"><span class="tkh"><b>'+esc(m.by||"이름 없는 팀원")+"</b>"+pad(t.getHours())+":"+pad(t.getMinutes())+(mine?'<button type="button" data-act="tkdel" data-id="'+esc(m.id)+'" aria-label="내 글 삭제">'+XICON+"</button>":"")+'</span><p>'+esc(m.text)+"</p></div>";
+  });
+  return h;
+}
+function talkShell(){
+  return '<div class="band neutral"><span>팀 대화</span><button type="button" data-act="pclose" aria-label="닫기">'+XICON+'</button></div>'+
+    '<div class="sheet-body" id="tkList" aria-live="polite">'+talkHtml()+"</div>"+
+    '<form class="talkbar" id="talkForm" autocomplete="off"><textarea id="tkInput" rows="1" placeholder="팀원에게 남길 말 적기" aria-label="팀원에게 남길 말" maxlength="500"></textarea><button class="btn" type="submit">남기기</button></form>';
+}
+function talkBottom(){const l=$("tkList");if(l)l.scrollTop=l.scrollHeight}
+
 let panelMode="";
 function renderPanel(){
-  const sc=$("pscrim"),mode=ui.search?"search":ui.feed?"feed":ui.people?"people":"";
-  sc.classList.toggle("attop",mode==="search");
+  const sc=$("pscrim"),mode=ui.search?"search":ui.talk?"talk":ui.feed?"feed":ui.people?"people":"";
+  sc.classList.toggle("attop",mode==="search"||mode==="talk");$("psheet").classList.toggle("tkbox",mode==="talk");
   if(!mode){panelMode="";sc.hidden=true;if(!ui.open)document.documentElement.style.overflow="";return}
   if(mode==="search"&&panelMode==="search"&&$("srRes")){$("srRes").innerHTML=searchHtml();return}   /* 입력칸은 그대로 두고 결과만 바꾼다 */
+  if(mode==="talk"&&panelMode==="talk"&&$("tkList")){const l=$("tkList"),near=l.scrollHeight-l.scrollTop-l.clientHeight<60;l.innerHTML=talkHtml();if(near)talkBottom();return}
   const b0=$("psheet").querySelector(".sheet-body"),top0=panelMode===mode&&b0?b0.scrollTop:0;
   panelMode=mode;
-  $("psheet").innerHTML=mode==="search"?searchShell():mode==="feed"?feedHtml():peopleHtml();
-  $("psheet").setAttribute("aria-label",mode==="search"?"검색":mode==="feed"?"알림":"사람별 진행 업무");
+  $("psheet").innerHTML=mode==="search"?searchShell():mode==="talk"?talkShell():mode==="feed"?feedHtml():peopleHtml();
+  $("psheet").setAttribute("aria-label",mode==="search"?"검색":mode==="talk"?"팀 대화":mode==="feed"?"알림":"사람별 진행 업무");
   sc.hidden=false;document.documentElement.style.overflow="hidden";
   const b1=$("psheet").querySelector(".sheet-body");if(b1&&top0)b1.scrollTop=top0;
+  if(mode==="talk")talkBottom();
 }
-function closePanel(){if(ui.feed)markSeen();ui.feed=false;ui.people=false;ui.search=false;renderPanel()}
+function closePanel(){if(ui.feed)markSeen();ui.feed=false;ui.people=false;ui.search=false;ui.talk=false;renderPanel()}
 function nameHint(){if(ui.name||ui.hinted)return;ui.hinted=true;toast("이름을 저장하면 누가 등록했는지 표시돼요. 꾸미기에서 정할 수 있어요.")}
 
 function renderAll(fromRemote){
@@ -484,7 +507,7 @@ function enter(code){
   renderName();connect();renderAll();tabIntoView();moveOld();
 }
 function showGate(){
-  unsub.forEach(f=>f());unsub=[];ui.room="";S.docs=[];S.events=[];S.log=[];ui.people=false;ui.feed=false;ui.search=false;ui.q="";panelMode="";$("pscrim").hidden=true;renderBell();
+  unsub.forEach(f=>f());unsub=[];ui.room="";S.docs=[];S.events=[];S.log=[];ui.people=false;ui.feed=false;ui.search=false;ui.talk=false;S.talk=[];ui.q="";panelMode="";$("pscrim").hidden=true;renderBell();
   $("topBtns").hidden=true;$("gate").hidden=false;$("main").hidden=true;$("note").hidden=true;$("nameBar").hidden=true;$("failBar").hidden=true;
   document.querySelectorAll(".top .ghost,#sync").forEach(e=>{e.hidden=true});
   $("dock").hidden=true;document.body.classList.remove("docked");
@@ -509,10 +532,13 @@ document.addEventListener("click",e=>{
     case "retrypass":passCode="";gateState(false,"",false);$("passInput").value="";$("passInput").focus();break;
     case "share":copyLink();break;
     case "search":ui.feed=false;ui.people=false;ui.search=true;renderPanel();x=$("srInput");if(x){x.focus();x.select()}break;
+    case "talk":ui.feed=false;ui.people=false;ui.search=false;ui.talk=true;renderPanel();break;
+    case "tkdel":if(S.talk.some(m=>m.id===id&&m.dev===DEV))deleteDoc(doc(db,"rooms",ui.room,"talk",id)).catch(werr);break;
     case "people":ui.feed=false;ui.people=true;renderPanel();break;
     case "feed":ui.people=false;ui.feed=true;renderPanel();break;
     case "readall":markSeen();renderPanel();break;
     case "feedgo":x=S.log.find(l=>l.id===id);if(!x)break;
+      if(x.kind==="talk"){closePanel();ui.talk=true;renderPanel();break}
       if(x.kind.slice(0,2)==="ev"){closePanel();if(/^\d{4}-\d{2}-\d{2}$/.test(x.date||"")){ui.sel=x.date;ui.month=x.date.slice(0,7);ui.doneEv=false;renderCal();renderDay();document.querySelector(".cal").scrollIntoView({block:"start"})}}
       else if(docOf(x.ref)){closePanel();openDoc(x.ref,false)}
       else toast("지금은 없는 서류예요.");
@@ -567,6 +593,7 @@ function editLine(t,final){
 }
 document.addEventListener("input",e=>{
   const t=e.target,ds=t.dataset||{};
+  if(t.id==="tkInput"){fit(t);return}
   if(t.id==="srInput"){ui.q=t.value;const r=$("srRes");if(r){r.innerHTML=searchHtml();r.scrollTop=0}return}
   if(t.tagName==="TEXTAREA"&&$("sheet").contains(t))fit(t);
   if(ds.it||ds.note){editLine(t,false);return}
@@ -581,6 +608,8 @@ document.addEventListener("submit",e=>{
   const f=e.target,inp=f.querySelector("input[type=text],textarea"),v=inp?inp.value.trim():"";
   if(f.id==="passForm"){if(!$("passBtn").disabled&&$("gateNew").hidden)tryPass($("passInput").value.trim());return}
   if(f.id==="nameBar"||f.id==="nameForm2"){saveName(v);return}
+  if(f.id==="talkForm"){if(!v){inp.focus();return}const now=Date.now();inp.value="";fit(inp);
+    setDoc(doc(db,"rooms",ui.room,"talk",uid()),{ts:now,by:ui.name,dev:DEV,text:v}).catch(werr);log("talk",{ref:"",title:v.replace(/\s+/g," ").slice(0,80)});nameHint();talkBottom();inp.focus();return}
   if(f.id==="evForm"){if(!v){inp.focus();return}const ev={id:uid(),date:ui.sel,title:v,done:false,by:ui.name,ts:Date.now()};S.events.push(ev);create("events",ev);logEv("ev",ev);inp.value="";renderCal();renderDay();nameHint();return}
   if(f.classList.contains("addit")){
     const d=docOf(ui.open),sec=f.dataset.sec;if(!d)return;if(!v){inp.focus();return}
@@ -592,8 +621,8 @@ document.addEventListener("submit",e=>{
   }
 });
 document.addEventListener("keydown",e=>{
-  if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)&&!e.isComposing){const f=e.target.closest&&e.target.closest(".addit");if(f){e.preventDefault();f.requestSubmit()}return}
-  if(e.key!=="Escape")return;if(ui.open)closeDoc();else if(ui.people||ui.feed||ui.search)closePanel()});
+  if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)&&!e.isComposing){const f=e.target.closest&&e.target.closest(".addit,#talkForm");if(f){e.preventDefault();f.requestSubmit()}return}
+  if(e.key!=="Escape")return;if(ui.open)closeDoc();else if(ui.people||ui.feed||ui.search||ui.talk)closePanel()});
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")flushAll()});
 window.addEventListener("pagehide",flushAll);
 window.addEventListener("resize",()=>{if(ui.open)fitAll()});
