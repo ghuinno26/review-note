@@ -364,8 +364,10 @@ window.__look={P:P,F:F,cur:look,apply:apply};
 .sw i{width:26px;height:26px;border-radius:50%;flex:none}
 .sw[aria-pressed="true"],.fo[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
 .dock-row input{flex:1 1 auto;min-width:0;max-width:260px;height:40px;border:1.5px solid var(--line);border-radius:999px;background:var(--bg);padding:0 14px;margin-left:3px}
-body.docked .app{padding-bottom:250px}
-body.docked .toast{bottom:240px}
+body.docked .app{padding-bottom:310px}
+body.docked .toast{bottom:296px}
+.tkh .who{margin-top:0}
+.person h4 .who{font-size:14px;padding:3px 9px;margin-top:0}
 </style>
 <div class="dock" id="dock" hidden>
   <div class="dock-in">
@@ -373,6 +375,7 @@ body.docked .toast{bottom:240px}
     <div class="dock-row"><span class="dock-lab" id="palLab">색</span><div class="opts" id="palOpts" role="group" aria-labelledby="palLab"></div></div>
     <div class="dock-row"><span class="dock-lab" id="fontLab">글꼴</span><div class="opts" id="fontOpts" role="group" aria-labelledby="fontLab"></div></div>
     <form class="dock-row" id="nameForm2" autocomplete="off"><label class="dock-lab" for="nameInput2">이름</label><input id="nameInput2" type="text" maxlength="12" placeholder="항목에 표시할 이름"><button class="fo" type="submit">저장</button></form>
+    <div class="dock-row"><span class="dock-lab" id="mycolLab">이름 색</span><div class="opts" id="mycolOpts" role="group" aria-labelledby="mycolLab"></div></div>
   </div>
 </div>
 <style>
@@ -437,6 +440,6 @@ mark{background:var(--s-again);color:var(--s-again-ink);border-radius:3px;paddin
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script type="module" src="app.js?v=10"></script>
+<script type="module" src="app.js?v=11"></script>
 </body>
 </html>
