@@ -12,7 +12,7 @@ const CFG = {
 };
 
 const KEY = "reviewnote";
-const TYPES = [{k:"plan",name:"추진계획"},{k:"exp",name:"지출결의서"},{k:"bud",name:"예산청구서"},{k:"etc",name:"기타"}];
+const TYPES = [{k:"plan",name:"추진계획"},{k:"exp",name:"지출결의서"},{k:"bud",name:"예산청구서"},{k:"etc",name:"기타(혁신)"},{k:"etc2",name:"기타(그 외)"}];
 const STATUS = {review:"검토중","return":"반송",again:"재접수"};
 const SECS = [{k:"first",name:"1차 검토"},{k:"again",name:"재접수 확인"}];
 const DOW = ["일","월","화","수","목","금","토"];
@@ -32,7 +32,7 @@ function lsSet(k,v){try{if(v==null)localStorage.removeItem(k);else localStorage.
 
 const TODAY = ymd(new Date());
 const S = {docs:[],events:[]};
-const ui = {room:"",tab:"exp",sel:TODAY,month:TODAY.slice(0,7),arch:false,doneEv:false,open:null,isNew:false,confirmDel:false,leaveAsk:false,
+const ui = {room:"",tab:"exp",sel:TODAY,month:TODAY.slice(0,7),arch:false,doneEv:false,open:null,isNew:false,confirmDel:false,leaveAsk:false,people:false,hinted:false,
   name:lsGet(KEY+"-name")||"",nameSkip:lsGet(KEY+"-name-skip")==="1"};
 const tb = lsGet(KEY+"-tab"); if(tb&&TYPES.some(t=>t.k===tb))ui.tab=tb;
 
@@ -50,10 +50,10 @@ function create(c,obj){const data=Object.assign({},obj);delete data.id;setDoc(re
 function remove(c,id){const p=pend[id];if(p){clearTimeout(p.timer);delete pend[id]}deleteDoc(refOf(c,id)).catch(werr)}
 function shape(c,id,d){
   const base=c==="docs"
-    ?{type:"etc",title:"",status:"review",dept:"",program:"",date:"",reason:"",done:false,memo:"",items:[],ts:0}
-    :{date:"",title:"",done:false,ts:0};
+    ?{type:"etc",title:"",status:"review",dept:"",program:"",date:"",reason:"",done:false,memo:"",items:[],notes:[],by:"",ts:0}
+    :{date:"",title:"",done:false,by:"",ts:0};
   const o=Object.assign(base,d,{id:id});
-  if(c==="docs"){if(!Array.isArray(o.items))o.items=[];if(!STATUS[o.status])o.status="review";if(!TYPES.some(t=>t.k===o.type))o.type="etc"}
+  if(c==="docs"){if(!Array.isArray(o.items))o.items=[];if(!Array.isArray(o.notes))o.notes=[];if(!STATUS[o.status])o.status="review";if(!TYPES.some(t=>t.k===o.type))o.type="etc"}
   if(pend[id])Object.assign(o,pend[id].patch);
   return o;
 }
@@ -62,7 +62,8 @@ function connect(){
   ["docs","events"].forEach(c=>{
     unsub.push(onSnapshot(collection(db,"rooms",ui.room,c),{includeMetadataChanges:true},snap=>{
       S[c]=snap.docs.map(d=>shape(c,d.id,d.data()));
-      meta[c]=snap.metadata;failed=null;setSync();renderAll(true);
+      const first=!meta[c];meta[c]=snap.metadata;failed=null;setSync();renderAll(true);
+      if(first&&c==="docs")tabIntoView();
     },err=>{console.error("[검토노트] 연결 실패",err);failed=err;setSync();renderAll(true)}));
   });
 }
@@ -100,8 +101,8 @@ function renderDay(){
   $("dayTitle").textContent=longDate(ui.sel)+(ui.sel===TODAY?" · 오늘":"");
   const evs=S.events.filter(e=>e.date===ui.sel).sort((a,b)=>(a.ts||0)-(b.ts||0)),open=evs.filter(e=>!e.done),done=evs.filter(e=>e.done);
   const docs=S.docs.filter(d=>!d.done&&d.date===ui.sel);let h="";
-  open.forEach(e=>{h+='<li class="ev"><button type="button" class="chk" data-act="evdone" data-id="'+e.id+'" aria-label="'+esc(e.title)+' 완료로 표시">'+CHECK+'</button><span class="txt">'+esc(e.title)+'</span><button type="button" class="x" data-act="evdel" data-id="'+e.id+'" aria-label="'+esc(e.title)+' 삭제">'+XICON+"</button></li>"});
-  docs.forEach(d=>{h+='<li><button type="button" class="ev-doc" data-act="open" data-id="'+d.id+'"><span class="sq '+d.type+'"></span><span class="t">'+esc(d.title||"제목 없는 서류")+"<small>"+typeName(d.type)+" · "+STATUS[d.status]+"</small></span></button></li>"});
+  open.forEach(e=>{h+='<li class="ev"><button type="button" class="chk" data-act="evdone" data-id="'+e.id+'" aria-label="'+esc(e.title)+' 완료로 표시">'+CHECK+'</button><span class="txt">'+esc(e.title)+'</span>'+(e.by?'<span class="who">'+esc(e.by)+"</span>":"")+'<button type="button" class="x" data-act="evdel" data-id="'+e.id+'" aria-label="'+esc(e.title)+' 삭제">'+XICON+"</button></li>"});
+  docs.forEach(d=>{h+='<li><button type="button" class="ev-doc" data-act="open" data-id="'+d.id+'"><span class="sq '+d.type+'"></span><span class="t">'+esc(d.title||"제목 없는 서류")+"<small>"+typeName(d.type)+" · "+STATUS[d.status]+(d.by?" · "+esc(d.by)+" 등록":"")+"</small></span></button></li>"});
   if(!open.length&&!docs.length)h+='<li class="empty">'+(loaded("events")?"적어 둔 일정이 없어요.":"불러오는 중…")+"</li>";
   if(done.length){
     h+='<li><button type="button" class="link" data-act="toggledone" aria-expanded="'+ui.doneEv+'">완료한 일정 '+done.length+"건 "+(ui.doneEv?"숨기기":"보기")+"</button></li>";
@@ -132,7 +133,7 @@ function renderList(){
   $("paperTitle").innerHTML=esc(typeName(ui.tab))+"<small>진행 중 "+open.length+"건</small>";
   let h="";
   open.forEach(d=>{
-    const mt=[d.dept,d.program,d.date?shortDate(d.date)+" 처리":""].filter(Boolean).join(" · ");
+    const mt=[d.dept,d.program,d.date?shortDate(d.date)+" 처리":"",d.by?d.by+" 등록":""].filter(Boolean).join(" · ");
     h+='<li class="row"><button type="button" class="chk" data-act="done" data-id="'+d.id+'" aria-label="'+esc(d.title||"제목 없는 서류")+' 완료로 표시">'+CHECK+"</button>"+
       '<button type="button" class="row-main" data-act="open" data-id="'+d.id+'"><span class="r1"><span class="ti'+(d.title?"":" none")+'">'+esc(d.title||"제목 없는 서류")+'</span><span class="st '+d.status+'">'+STATUS[d.status]+"</span></span>"+
       (mt?'<span class="meta">'+esc(mt)+"</span>":"")+(d.reason?'<span class="why">반송사유 · '+esc(d.reason)+"</span>":"")+progress(d)+"</button></li>";
@@ -151,7 +152,7 @@ function typingInSheet(){const a=document.activeElement;return !!(a&&$("sheet").
 function renderSheet(){
   const d=docOf(ui.open);
   if(!d){if(ui.open&&!loaded("docs"))return;ui.open=null;$("scrim").hidden=true;document.documentElement.style.overflow="";return}
-  let h='<div class="band '+d.type+'"><span id="sheetType">'+typeName(d.type)+(d.done?" · 완료 보관":"")+'</span><button type="button" data-act="close" aria-label="닫기">'+XICON+"</button></div>"+
+  let h='<div class="band '+d.type+'"><span id="sheetType">'+typeName(d.type)+(d.done?" · 완료 보관":"")+(d.by?" · "+esc(d.by)+" 등록":"")+'</span><button type="button" data-act="close" aria-label="닫기">'+XICON+"</button></div>"+
   '<div class="sheet-body">'+
   '<input class="f-title" id="fTitle" data-f="title" type="text" value="'+esc(d.title)+'" placeholder="문서 번호와 건명" aria-label="문서 번호와 건명" maxlength="120">'+
   '<div><div class="lab" id="stLab" style="margin-bottom:6px">상태</div><div class="seg" role="group" aria-labelledby="stLab">';
@@ -169,7 +170,11 @@ function renderSheet(){
     its.forEach(i=>{h+='<li class="it'+(i.ok?" on":"")+'"><button type="button" class="box'+(i.ok?" on":"")+'" data-act="tick" data-id="'+i.id+'" aria-pressed="'+!!i.ok+'" aria-label="'+esc(i.text)+'">'+CHECK+'</button><span class="tx">'+esc(i.text)+"</span>"+(i.by?'<span class="who">'+esc(i.by)+"</span>":"")+'<button type="button" class="x" data-act="itdel" data-id="'+i.id+'" aria-label="'+esc(i.text)+' 삭제">'+XICON+"</button></li>"});
     h+='</ul><form class="addit" data-sec="'+s.k+'" autocomplete="off"><input type="text" id="add-'+s.k+'" placeholder="'+(s.k==="first"?"틀린 부분 적기":"다시 확인할 부분 적기")+'" aria-label="'+s.name+' 항목 적기" maxlength="120"><button class="btn" type="submit">추가</button></form></div>';
   });
-  h+='<div class="fld"><label for="fMemo">메모</label><textarea class="memo" id="fMemo" data-f="memo" maxlength="600">'+esc(d.memo)+"</textarea></div>"+
+  const notes=d.notes||[];
+  h+='<div class="sec"><h4>메모'+(notes.length?"<small>"+notes.length+"</small>":"")+'</h4><ul class="items">';
+  if(d.memo)h+='<li class="it"><span class="tx">'+esc(d.memo)+'</span><button type="button" class="x" data-act="memodel" aria-label="메모 삭제">'+XICON+"</button></li>";
+  notes.forEach(n=>{h+='<li class="it"><span class="tx">'+esc(n.text)+"</span>"+(n.by?'<span class="who">'+esc(n.by)+"</span>":"")+(n.at?'<span class="when">'+shortDate(n.at)+"</span>":"")+'<button type="button" class="x" data-act="notedel" data-id="'+n.id+'" aria-label="'+esc(n.text)+' 삭제">'+XICON+"</button></li>"});
+  h+='</ul><form class="addit" data-sec="note" autocomplete="off"><input type="text" id="add-note" placeholder="메모 적기" aria-label="메모 적기" maxlength="300"><button class="btn" type="submit">추가</button></form></div>'+
   '<div class="acts">'+(d.done?'<button type="button" class="btn" data-act="undone" data-id="'+d.id+'" style="background:var(--accent);color:var(--on-accent)">다시 진행 중으로</button>':'<button type="button" class="btn" data-act="done" data-id="'+d.id+'">완료로 표시</button>')+
   (ui.confirmDel?'<span><button type="button" class="del" data-act="delyes">정말 삭제</button><button type="button" class="link" data-act="delno" style="margin-left:8px">취소</button></span>':'<button type="button" class="del" data-act="del">이 서류 삭제</button>')+"</div></div>";
   $("sheet").innerHTML=h;$("scrim").hidden=false;document.documentElement.style.overflow="hidden";
@@ -177,7 +182,7 @@ function renderSheet(){
 function openDoc(id,isNew){ui.open=id;ui.isNew=!!isNew;ui.confirmDel=false;renderSheet();if(isNew){const t=$("fTitle");if(t)t.focus()}}
 function closeDoc(){
   const d=docOf(ui.open);
-  if(d){flush(d.id);if(ui.isNew&&!d.title.trim()&&!d.items.length&&!d.memo.trim()){S.docs=S.docs.filter(x=>x!==d);remove("docs",d.id)}}
+  if(d){flush(d.id);if(ui.isNew&&!d.title.trim()&&!d.items.length&&!d.notes.length&&!String(d.memo||"").trim()){S.docs=S.docs.filter(x=>x!==d);remove("docs",d.id)}}
   ui.open=null;renderAll();
 }
 
@@ -208,23 +213,51 @@ function renderName(){
 }
 function saveName(v){ui.name=String(v||"").trim().slice(0,12);lsSet(KEY+"-name",ui.name||null);renderName();if(ui.name)toast("이름을 '"+ui.name+"'(으)로 저장했어요.")}
 
+/* ---------- 사람별 진행 업무 ---------- */
+function renderPeople(){
+  const sc=$("pscrim");
+  if(!ui.people){sc.hidden=true;if(!ui.open)document.documentElement.style.overflow="";return}
+  const g={};
+  S.docs.filter(d=>!d.done).forEach(d=>{(g[d.by||""]=g[d.by||""]||{docs:[],evs:[]}).docs.push(d)});
+  S.events.filter(e=>!e.done).forEach(e=>{(g[e.by||""]=g[e.by||""]||{docs:[],evs:[]}).evs.push(e)});
+  const names=Object.keys(g).sort((x,y)=>!x?1:!y?-1:x===ui.name?-1:y===ui.name?1:x.localeCompare(y,"ko"));
+  let h='<div class="band neutral"><span>사람별 진행 업무</span><button type="button" data-act="pclose" aria-label="닫기">'+XICON+'</button></div><div class="sheet-body">';
+  if(!names.length)h+='<p class="empty">진행 중인 서류와 일정이 없어요.</p>';
+  names.forEach(n=>{
+    const p=g[n];
+    p.docs.sort((x,y)=>(y.date||"").localeCompare(x.date||""));p.evs.sort((x,y)=>(x.date||"").localeCompare(y.date||""));
+    h+='<section class="person"><h4>'+esc(n||"이름 없이 등록한 건")+(n&&n===ui.name?" (나)":"")+"<small>서류 "+p.docs.length+" · 일정 "+p.evs.length+"</small></h4><ul>";
+    p.docs.forEach(d=>{h+='<li><button type="button" class="ev-doc" data-act="open" data-id="'+d.id+'"><span class="sq '+d.type+'"></span><span class="t">'+esc(d.title||"제목 없는 서류")+"<small>"+typeName(d.type)+" · "+STATUS[d.status]+(d.date?" · "+shortDate(d.date)+" 처리":"")+"</small></span></button></li>"});
+    p.evs.forEach(e=>{h+='<li><button type="button" class="ev-doc" data-act="goto" data-d="'+esc(e.date)+'"><span class="sq cal"></span><span class="t">'+esc(e.title)+"<small>일정 · "+shortDate(e.date)+"</small></span></button></li>"});
+    h+="</ul></section>";
+  });
+  h+='<p class="hint">완료로 표시한 건은 빠지고, 진행 중인 서류와 일정만 등록한 사람별로 보여요.</p></div>';
+  $("psheet").innerHTML=h;sc.hidden=false;document.documentElement.style.overflow="hidden";
+}
+function nameHint(){if(ui.name||ui.hinted)return;ui.hinted=true;toast("이름을 저장하면 누가 등록했는지 표시돼요. 꾸미기에서 정할 수 있어요.")}
+
 function renderAll(fromRemote){
-  renderCal();renderDay();renderTabs();renderList();
+  renderCal();renderDay();renderTabs();renderList();renderPeople();
   if(!(fromRemote&&typingInSheet()))renderSheet();
 }
 
 /* ---------- 팀 공간 ---------- */
 function readCode(s){const t=String(s||"").trim().split("#").pop();return /^[A-Za-z0-9]{24,64}$/.test(t)?t:""}
 function genCode(){const a="ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789",r=new Uint8Array(28);crypto.getRandomValues(r);return Array.from(r,x=>a[x%a.length]).join("")}
+function tabIntoView(){
+  const t=$("tabs"),x=t.querySelector('[aria-selected="true"]');if(!x)return;
+  const a=x.getBoundingClientRect(),c=t.getBoundingClientRect();
+  if(a.left<c.left)t.scrollLeft-=c.left-a.left+8;else if(a.right>c.right)t.scrollLeft+=a.right-c.right+8;
+}
 function enter(code){
   ui.room=code;ui.open=null;ui.leaveAsk=false;lsSet(KEY+"-room",code);
   if(location.hash.slice(1)!==code)history.replaceState(null,"","#"+code);
   $("gate").hidden=true;$("main").hidden=false;$("note").hidden=false;$("leaveBtn").textContent="이 기기에서 나가기";
   document.querySelectorAll(".top .ghost,#sync").forEach(e=>{e.hidden=false});
-  renderName();connect();renderAll();
+  renderName();connect();renderAll();tabIntoView();
 }
 function showGate(){
-  unsub.forEach(f=>f());unsub=[];ui.room="";S.docs=[];S.events=[];
+  unsub.forEach(f=>f());unsub=[];ui.room="";S.docs=[];S.events=[];ui.people=false;$("pscrim").hidden=true;
   $("gate").hidden=false;$("main").hidden=true;$("note").hidden=true;$("nameBar").hidden=true;$("failBar").hidden=true;
   document.querySelectorAll(".top .ghost,#sync").forEach(e=>{e.hidden=true});
   $("dock").hidden=true;document.body.classList.remove("docked");
@@ -239,11 +272,15 @@ function copyLink(){
 /* ---------- 동작 ---------- */
 document.addEventListener("click",e=>{
   if(e.target===$("scrim")){closeDoc();return}
+  if(e.target===$("pscrim")){ui.people=false;renderPeople();return}
   const b=e.target.closest("[data-act]");if(!b)return;
   const act=b.dataset.act,id=b.dataset.id;let d,ev,x;
   switch(act){
     case "newroom":enter(genCode());toast("팀 공간을 만들었어요. '주소 복사'로 팀원에게 보내 주세요.");break;
     case "share":copyLink();break;
+    case "people":ui.people=true;renderPeople();break;
+    case "pclose":ui.people=false;renderPeople();break;
+    case "goto":ui.people=false;renderPeople();x=b.dataset.d;if(/^\d{4}-\d{2}-\d{2}$/.test(x)){ui.sel=x;ui.month=x.slice(0,7);ui.doneEv=false;renderCal();renderDay();document.querySelector(".cal").scrollIntoView({block:"start"})}break;
     case "leave":
       if(!ui.leaveAsk){ui.leaveAsk=true;b.textContent="주소를 따로 보관했다면 한 번 더 눌러 나가기";break}
       lsSet(KEY+"-room",null);history.replaceState(null,"",location.pathname);showGate();break;
@@ -255,16 +292,19 @@ document.addEventListener("click",e=>{
     case "evundo":ev=S.events.find(v=>v.id===id);if(ev){ev.done=false;patch("events",id,{done:false});renderCal();renderDay()}break;
     case "evdel":ev=S.events.find(v=>v.id===id);if(ev){S.events=S.events.filter(v=>v.id!==id);remove("events",id);renderCal();renderDay();toast("일정을 삭제했어요.",()=>{create("events",ev)})}break;
     case "toggledone":ui.doneEv=!ui.doneEv;renderDay();break;
-    case "tab":ui.tab=b.dataset.k;ui.arch=false;lsSet(KEY+"-tab",ui.tab);renderTabs();renderList();break;
+    case "tab":ui.tab=b.dataset.k;ui.arch=false;lsSet(KEY+"-tab",ui.tab);renderTabs();renderList();
+      tabIntoView();break;
     case "arch":ui.arch=!ui.arch;renderList();break;
-    case "new":d={id:uid(),type:ui.tab,title:"",status:"review",dept:"",program:"",date:TODAY,reason:"",done:false,memo:"",items:[],ts:Date.now()};S.docs.push(d);create("docs",d);renderAll();openDoc(d.id,true);break;
-    case "open":openDoc(id,false);break;
+    case "new":d={id:uid(),type:ui.tab,title:"",status:"review",dept:"",program:"",date:TODAY,reason:"",done:false,memo:"",items:[],notes:[],by:ui.name,ts:Date.now()};S.docs.push(d);create("docs",d);renderAll();openDoc(d.id,true);nameHint();break;
+    case "open":if(ui.people){ui.people=false;renderPeople()}openDoc(id,false);break;
     case "close":closeDoc();break;
     case "done":d=docOf(id);if(d){d.done=true;patch("docs",id,{done:true});ui.open=null;renderAll();toast("완료 보관으로 옮겼어요.",()=>{patch("docs",id,{done:false})})}break;
     case "undone":d=docOf(id);if(d){d.done=false;patch("docs",id,{done:false});renderAll()}break;
     case "status":d=docOf(ui.open);if(d){d.status=b.dataset.k;patch("docs",d.id,{status:d.status});renderAll()}break;
     case "tick":d=docOf(ui.open);if(d){d.items=d.items.map(i=>i.id===id?Object.assign({},i,{ok:!i.ok}):i);patch("docs",d.id,{items:d.items});renderAll()}break;
     case "itdel":d=docOf(ui.open);if(d){d.items=d.items.filter(i=>i.id!==id);patch("docs",d.id,{items:d.items});renderAll()}break;
+    case "notedel":d=docOf(ui.open);if(d){d.notes=d.notes.filter(n=>n.id!==id);patch("docs",d.id,{notes:d.notes});renderAll()}break;
+    case "memodel":d=docOf(ui.open);if(d){d.memo="";patch("docs",d.id,{memo:""});renderAll()}break;
     case "del":ui.confirmDel=true;renderSheet();break;
     case "delno":ui.confirmDel=false;renderSheet();break;
     case "delyes":d=docOf(ui.open);if(d){S.docs=S.docs.filter(v=>v!==d);remove("docs",d.id);ui.open=null;renderAll();toast("서류를 삭제했어요.",()=>{create("docs",d)})}break;
@@ -284,14 +324,16 @@ document.addEventListener("submit",e=>{
   const f=e.target,inp=f.querySelector("input[type=text]"),v=inp?inp.value.trim():"";
   if(f.id==="joinForm"){const c=readCode(v);if(c){$("gateErr").hidden=true;inp.value="";enter(c)}else{$("gateErr").hidden=false;inp.focus()}return}
   if(f.id==="nameBar"||f.id==="nameForm2"){saveName(v);return}
-  if(f.id==="evForm"){if(!v){inp.focus();return}const ev={id:uid(),date:ui.sel,title:v,done:false,ts:Date.now()};S.events.push(ev);create("events",ev);inp.value="";renderCal();renderDay();return}
+  if(f.id==="evForm"){if(!v){inp.focus();return}const ev={id:uid(),date:ui.sel,title:v,done:false,by:ui.name,ts:Date.now()};S.events.push(ev);create("events",ev);inp.value="";renderCal();renderDay();nameHint();return}
   if(f.classList.contains("addit")){
     const d=docOf(ui.open),sec=f.dataset.sec;if(!d)return;if(!v){inp.focus();return}
-    d.items=d.items.concat([{id:uid(),sec:sec,text:v,by:ui.name,ok:false}]);patch("docs",d.id,{items:d.items});renderAll();
+    if(sec==="note"){d.notes=d.notes.concat([{id:uid(),text:v,by:ui.name,at:TODAY}]);patch("docs",d.id,{notes:d.notes})}
+    else{d.items=d.items.concat([{id:uid(),sec:sec,text:v,by:ui.name,ok:false}]);patch("docs",d.id,{items:d.items})}
+    renderAll();
     const n=$("add-"+sec);if(n)n.focus();
   }
 });
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&ui.open)closeDoc()});
+document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;if(ui.open)closeDoc();else if(ui.people){ui.people=false;renderPeople()}});
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")flushAll()});
 window.addEventListener("pagehide",flushAll);
 window.addEventListener("online",setSync);window.addEventListener("offline",setSync);
