@@ -91,6 +91,14 @@ window.__look={P:P,F:F,cur:look,apply:apply};
 .gate .or{font-size:13px;color:var(--muted);margin-top:6px}
 .gate .add{margin-top:0}
 .gate .ghost{height:42px}
+.gate .add input{height:48px;font-size:16px}
+.showpw{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:14px;margin-top:-4px;min-height:32px;cursor:pointer}
+.showpw input{width:18px;height:18px;accent-color:var(--accent)}
+.gate-new{background:var(--accent-soft);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:12px}
+.gate-new p{color:var(--ink)}
+.gate-acts{display:flex;flex-wrap:wrap;gap:8px}
+.gate-acts .btn,.gate-acts .ghost{height:44px;font-size:15px}
+.gate [disabled]{opacity:.55;pointer-events:none}
 .gate-err{color:var(--s-return-ink)!important;font-size:14px}
 .badge{flex:none;font-size:12px;font-weight:600;color:var(--accent);background:var(--accent-soft);padding:5px 10px;border-radius:999px}
 .cols{display:grid;gap:22px;align-items:start}
@@ -105,15 +113,19 @@ window.__look={P:P,F:F,cur:look,apply:apply};
   <button type="button" class="ghost" id="lookBtn" data-act="look" aria-expanded="false" aria-controls="dock" hidden>꾸미기</button>
 </header>
 <section class="gate" id="gate" hidden>
-  <h2>팀 공간 열기</h2>
-  <p>팀 공간을 만들면 긴 비밀 주소가 생겨요. 그 주소를 아는 사람만 같은 서류와 일정을 보고 고칠 수 있어요.</p>
-  <button type="button" class="btn" data-act="newroom">새 팀 공간 만들기</button>
-  <p class="or">이미 받은 주소가 있나요?</p>
-  <form class="add" id="joinForm" autocomplete="off">
-    <input id="joinInput" type="text" placeholder="받은 주소 붙여넣기" aria-label="받은 주소 붙여넣기">
-    <button class="ghost" type="submit">들어가기</button>
+  <h2>팀 암호 입력</h2>
+  <p>팀이 정한 암호를 넣으면 팀 게시판이 열려요. 이 기기에서는 처음 한 번만 입력하면 돼요.</p>
+  <form class="add" id="passForm" novalidate>
+    <input id="passInput" type="password" placeholder="팀 암호 (8자 이상)" aria-label="팀 암호" autocomplete="current-password" maxlength="64">
+    <button class="btn" type="submit" id="passBtn">들어가기</button>
   </form>
-  <p class="gate-err" id="gateErr" hidden>주소를 알아볼 수 없어요. 받은 주소를 처음부터 끝까지 그대로 붙여 넣어 주세요.</p>
+  <label class="showpw"><input type="checkbox" id="passShow"> 암호 보기</label>
+  <p class="gate-err" id="gateErr" role="alert" hidden></p>
+  <div class="gate-new" id="gateNew" hidden>
+    <p><strong>이 암호로 만든 게시판이 아직 없어요.</strong> 팀원이 이미 쓰고 있다면 암호가 다른 거예요. 팀에서 처음 정하는 암호일 때만 새로 시작해 주세요.</p>
+    <div class="gate-acts"><button type="button" class="btn" data-act="startteam">이 암호로 새 게시판 시작</button><button type="button" class="ghost" data-act="retrypass">다시 입력</button></div>
+  </div>
+  <p class="or" id="gateOld" hidden>이 기기에서 쓰던 내용은 들어간 뒤 팀 게시판으로 자동으로 옮겨져요.</p>
 </section>
 <div class="bar bad" id="failBar" hidden>저장소에 연결하지 못했어요. 인터넷 연결을 확인한 뒤 새로고침해 주세요.</div>
 <form class="bar" id="nameBar" autocomplete="off" hidden>
@@ -262,7 +274,7 @@ window.__look={P:P,F:F,cur:look,apply:apply};
 </section>
 
 </main>
-<p class="note" id="note" hidden><span>이 주소를 아는 사람은 누구나 내용을 보고 고칠 수 있어요. 개인정보는 적지 마세요.</span><button type="button" class="link" id="leaveBtn" data-act="leave">이 기기에서 나가기</button></p>
+<p class="note" id="note" hidden><span>팀 암호를 아는 사람은 누구나 내용을 보고 고칠 수 있어요. 개인정보는 적지 마세요.</span><button type="button" class="link" id="leaveBtn" data-act="leave">이 기기에서 나가기</button></p>
 </div>
 
 <style>
@@ -357,6 +369,6 @@ body.docked .toast{bottom:240px}
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script type="module" src="app.js?v=2"></script>
+<script type="module" src="app.js?v=3"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getFirestore, collection, doc, onSnapshot, setDoc, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, collection, doc, onSnapshot, getDoc, getDocs, setDoc, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 /* Firebase 웹 설정값: 사이트 코드에 공개로 들어가는 식별 정보다. 접근 제한은 Firestore 보안 규칙이 맡는다. */
 const CFG = {
@@ -241,30 +241,86 @@ function renderAll(fromRemote){
   if(!(fromRemote&&typingInSheet()))renderSheet();
 }
 
-/* ---------- 팀 공간 ---------- */
+/* ---------- 팀 게시판 (주소 하나 + 팀 암호) ---------- */
+const TEAM=KEY+"-team";
 function readCode(s){const t=String(s||"").trim().split("#").pop();return /^[A-Za-z0-9]{24,64}$/.test(t)?t:""}
-function genCode(){const a="ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789",r=new Uint8Array(28);crypto.getRandomValues(r);return Array.from(r,x=>a[x%a.length]).join("")}
+/* 암호 자체는 저장하지 않고, 암호에서 만든 값만 이 기기에 둔다 */
+async function keyOf(pass){
+  const buf=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("review-note|"+pass.normalize("NFKC")));
+  return Array.from(new Uint8Array(buf),b=>b.toString(16).padStart(2,"0")).join("");
+}
+/* 예전 방식(비밀 주소)으로 쓰던 공간: 들어간 뒤 팀 게시판으로 옮긴다 */
+function csv(k){return String(lsGet(k)||"").split(",").map(readCode).filter(Boolean)}
+function oldRooms(){
+  const set=new Set(csv(KEY+"-old"));
+  [lsGet(KEY+"-room"),location.hash.slice(1)].map(readCode).filter(Boolean).forEach(c=>set.add(c));
+  const list=[...set];lsSet(KEY+"-old",list.join(",")||null);return list;
+}
+let moving=false;
+async function moveOld(){
+  if(moving||!db)return;
+  const room=ui.room,done=csv(KEY+"-moved"),todo=OLD.filter(c=>c!==room&&!done.includes(c));
+  if(!todo.length)return;
+  moving=true;let n=0;
+  try{
+    for(const old of todo){
+      for(const c of ["docs","events"]){
+        const got=await Promise.all([getDocs(collection(db,"rooms",old,c)),getDocs(collection(db,"rooms",room,c))]);
+        const have=new Set(got[1].docs.map(d=>d.id)),add=got[0].docs.filter(d=>!have.has(d.id));
+        await Promise.all(add.map(d=>setDoc(doc(db,"rooms",room,c,d.id),d.data())));
+        n+=add.length;
+      }
+      done.push(old);lsSet(KEY+"-moved",done.join(","));
+    }
+    if(n&&ui.room===room)toast("전에 쓰던 공간의 내용 "+n+"건을 팀 게시판으로 옮겼어요.");
+  }catch(e){console.error("[검토노트] 옮기기 실패",e)}
+  moving=false;
+}
+let passCode="";
+function gateState(busy,err,ask){
+  $("passBtn").disabled=busy;$("passInput").disabled=busy||ask;$("passBtn").textContent=busy?"확인 중…":"들어가기";
+  $("gateErr").textContent=err||"";$("gateErr").hidden=!err;$("gateNew").hidden=!ask;
+  $("gateNew").querySelectorAll("button").forEach(b=>{b.disabled=busy});
+}
+async function tryPass(pass){
+  if(pass.length<8){gateState(false,"팀 암호는 8자 이상이에요. 다시 확인해 주세요.",false);$("passInput").focus();return}
+  gateState(true,"",false);
+  try{
+    const code=await keyOf(pass),snap=await getDoc(doc(db,"rooms",code,"meta","info"));
+    if(snap.exists()){gateState(false,"",false);join(code)}
+    else{passCode=code;gateState(false,"",true)}
+  }catch(e){console.error("[검토노트] 암호 확인 실패",e);gateState(false,"게시판에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.",false)}
+}
+async function startTeam(){
+  if(!passCode)return;
+  gateState(true,"",true);
+  try{await setDoc(doc(db,"rooms",passCode,"meta","info"),{created:Date.now()});const c=passCode;gateState(false,"",false);join(c);toast("팀 게시판을 열었어요. 팀원에게 사이트 주소와 암호를 알려 주세요.")}
+  catch(e){console.error("[검토노트] 게시판 시작 실패",e);gateState(false,"게시판을 시작하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.",true)}
+}
+function join(code){passCode="";$("passInput").value="";lsSet(TEAM,code);enter(code)}
 function tabIntoView(){
   const t=$("tabs"),x=t.querySelector('[aria-selected="true"]');if(!x)return;
   const a=x.getBoundingClientRect(),c=t.getBoundingClientRect();
   if(a.left<c.left)t.scrollLeft-=c.left-a.left+8;else if(a.right>c.right)t.scrollLeft+=a.right-c.right+8;
 }
 function enter(code){
-  ui.room=code;ui.open=null;ui.leaveAsk=false;lsSet(KEY+"-room",code);
-  if(location.hash.slice(1)!==code)history.replaceState(null,"","#"+code);
+  ui.room=code;ui.open=null;ui.leaveAsk=false;
+  if(location.hash)history.replaceState(null,"",location.pathname+location.search);
   $("gate").hidden=true;$("main").hidden=false;$("note").hidden=false;$("leaveBtn").textContent="이 기기에서 나가기";
   document.querySelectorAll(".top .ghost,#sync").forEach(e=>{e.hidden=false});
-  renderName();connect();renderAll();tabIntoView();
+  renderName();connect();renderAll();tabIntoView();moveOld();
 }
 function showGate(){
   unsub.forEach(f=>f());unsub=[];ui.room="";S.docs=[];S.events=[];ui.people=false;$("pscrim").hidden=true;
   $("gate").hidden=false;$("main").hidden=true;$("note").hidden=true;$("nameBar").hidden=true;$("failBar").hidden=true;
   document.querySelectorAll(".top .ghost,#sync").forEach(e=>{e.hidden=true});
   $("dock").hidden=true;document.body.classList.remove("docked");
+  passCode="";$("passInput").value="";$("passInput").type="password";$("passShow").checked=false;gateState(false,"",false);
+  $("gateOld").hidden=!OLD.filter(c=>!csv(KEY+"-moved").includes(c)).length;
 }
 function copyLink(){
-  const url=location.origin+location.pathname+"#"+ui.room;
-  const ok=()=>toast("주소를 복사했어요. 팀원에게 보내 주세요.");
+  const url=location.origin+location.pathname;
+  const ok=()=>toast("주소를 복사했어요. 팀 암호는 따로 알려 주세요.");
   const no=()=>toast("복사하지 못했어요. 주소창의 주소를 그대로 복사해 주세요.");
   try{navigator.clipboard.writeText(url).then(ok,no)}catch(e){no()}
 }
@@ -276,14 +332,15 @@ document.addEventListener("click",e=>{
   const b=e.target.closest("[data-act]");if(!b)return;
   const act=b.dataset.act,id=b.dataset.id;let d,ev,x;
   switch(act){
-    case "newroom":enter(genCode());toast("팀 공간을 만들었어요. '주소 복사'로 팀원에게 보내 주세요.");break;
+    case "startteam":startTeam();break;
+    case "retrypass":passCode="";gateState(false,"",false);$("passInput").value="";$("passInput").focus();break;
     case "share":copyLink();break;
     case "people":ui.people=true;renderPeople();break;
     case "pclose":ui.people=false;renderPeople();break;
     case "goto":ui.people=false;renderPeople();x=b.dataset.d;if(/^\d{4}-\d{2}-\d{2}$/.test(x)){ui.sel=x;ui.month=x.slice(0,7);ui.doneEv=false;renderCal();renderDay();document.querySelector(".cal").scrollIntoView({block:"start"})}break;
     case "leave":
-      if(!ui.leaveAsk){ui.leaveAsk=true;b.textContent="주소를 따로 보관했다면 한 번 더 눌러 나가기";break}
-      lsSet(KEY+"-room",null);history.replaceState(null,"",location.pathname);showGate();break;
+      if(!ui.leaveAsk){ui.leaveAsk=true;b.textContent="한 번 더 누르면 나가요. 다시 들어올 때 팀 암호가 필요해요";break}
+      lsSet(TEAM,null);showGate();break;
     case "skipname":ui.nameSkip=true;lsSet(KEY+"-name-skip","1");renderName();break;
     case "prev":case "next":x=parse(ui.month+"-01");x.setMonth(x.getMonth()+(act==="next"?1:-1));ui.month=ymd(x).slice(0,7);renderCal();break;
     case "today":ui.month=TODAY.slice(0,7);ui.sel=TODAY;ui.doneEv=false;renderCal();renderDay();break;
@@ -322,7 +379,7 @@ document.addEventListener("input",e=>{
 document.addEventListener("submit",e=>{
   e.preventDefault();
   const f=e.target,inp=f.querySelector("input[type=text]"),v=inp?inp.value.trim():"";
-  if(f.id==="joinForm"){const c=readCode(v);if(c){$("gateErr").hidden=true;inp.value="";enter(c)}else{$("gateErr").hidden=false;inp.focus()}return}
+  if(f.id==="passForm"){if(!$("passBtn").disabled&&$("gateNew").hidden)tryPass($("passInput").value.trim());return}
   if(f.id==="nameBar"||f.id==="nameForm2"){saveName(v);return}
   if(f.id==="evForm"){if(!v){inp.focus();return}const ev={id:uid(),date:ui.sel,title:v,done:false,by:ui.name,ts:Date.now()};S.events.push(ev);create("events",ev);inp.value="";renderCal();renderDay();nameHint();return}
   if(f.classList.contains("addit")){
@@ -337,10 +394,11 @@ document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;if(ui.open)cl
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")flushAll()});
 window.addEventListener("pagehide",flushAll);
 window.addEventListener("online",setSync);window.addEventListener("offline",setSync);
-window.addEventListener("hashchange",()=>{const h=readCode(location.hash.slice(1));if(h&&h!==ui.room)enter(h)});
+$("passShow").addEventListener("change",e=>{$("passInput").type=e.target.checked?"text":"password"});
 
 /* ---------- 시작 ---------- */
 renderDock();
 try{db=getFirestore(initializeApp(CFG))}catch(e){console.error("[검토노트] 시작 실패",e);failed=e}
-const first=readCode(location.hash.slice(1))||readCode(lsGet(KEY+"-room"));
+const OLD=oldRooms();
+const first=readCode(lsGet(TEAM));
 if(first)enter(first);else showGate();
