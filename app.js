@@ -25,14 +25,17 @@ function parse(s){const p=s.split("-");return new Date(+p[0],+p[1]-1,+p[2])}
 function longDate(s){const d=parse(s);return (d.getMonth()+1)+"월 "+d.getDate()+"일 "+DOW[d.getDay()]+"요일"}
 function shortDate(s){if(!s)return "";const d=parse(s);return (d.getMonth()+1)+"."+d.getDate()}
 function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
+/* 시각은 이 기기 시계가 아니라 서버 시각에 맞춘다: 서버가 알려 준 시각과의 차이(OFF)를 더해 쓴다 */
+let OFF=0;
+function clock(){return Date.now()+OFF}
+function uid(){return clock().toString(36)+Math.random().toString(36).slice(2,8)}
 function $(id){return document.getElementById(id)}
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{if(v==null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){}}
 
-const TODAY = ymd(new Date());
+let TODAY = ymd(new Date(clock()));
 const S = {docs:[],events:[],log:[],talk:[],people:{}};
-const ui = {room:"",tab:"exp",sel:TODAY,month:TODAY.slice(0,7),arch:false,doneEv:false,open:null,isNew:false,confirmDel:false,leaveAsk:false,people:false,feed:false,search:false,talk:false,menu:false,stats:false,stType:"all",stDays:0,stOpen:"",calOpen:lsGet(KEY+"-calopen")==="1",q:"",hinted:false,
+const ui = {room:"",tab:"exp",sel:TODAY,month:TODAY.slice(0,7),arch:false,doneEv:false,open:null,isNew:false,confirmDel:false,leaveAsk:false,people:false,feed:false,search:false,talk:false,tq:"",menu:false,stats:false,stType:"all",stDays:0,stOpen:"",calOpen:lsGet(KEY+"-calopen")==="1",q:"",hinted:false,
   name:lsGet(KEY+"-name")||"",nameSkip:lsGet(KEY+"-name-skip")==="1"};
 const tb = lsGet(KEY+"-tab"); if(tb&&TYPES.some(t=>t.k===tb))ui.tab=tb;
 
@@ -48,7 +51,7 @@ function flushAll(){Object.keys(pend).forEach(flush)}
 function mark(c,id,p){
   if(c!=="docs"||!ui.name)return p;
   const d=docOf(id);if(!d||d.by===ui.name)return p;
-  d.eby=ui.name;d.eat=Date.now();return Object.assign({},p,{eby:d.eby,eat:d.eat});
+  d.eby=ui.name;d.eat=clock();return Object.assign({},p,{eby:d.eby,eat:d.eat});
 }
 function patchLater(c,id,p){p=mark(c,id,p);const q=pend[id]||(pend[id]={coll:c,patch:{}});Object.assign(q.patch,p);clearTimeout(q.timer);q.timer=setTimeout(()=>flush(id),450);setSync()}
 function patch(c,id,p){p=mark(c,id,p);flush(id);updateDoc(refOf(c,id),p).catch(werr)}
@@ -72,7 +75,7 @@ function connect(){
   unsub.push(onSnapshot(collection(db,"rooms",ui.room,"people"),snap=>{
     const m={};snap.docs.forEach(d=>{const v=d.data();if(v&&v.name)m[v.name]=v.color});S.people=m;renderDock();renderAll(true);
   },err=>{console.error("[검토노트] 이름 색 불러오기 실패",err)}));
-  if(!seen){seen=Date.now();lsSet(KEY+"-seen",String(seen))}
+  if(!seen){seen=clock();lsSet(KEY+"-seen",String(seen))}
   unsub.push(onSnapshot(query(collection(db,"rooms",ui.room,"log"),orderBy("ts","desc"),limit(60)),snap=>{
     S.log=snap.docs.map(d=>Object.assign({kind:"",by:"",dev:"",ref:"",title:"",ts:0},d.data(),{id:d.id}));renderBell();if(ui.feed)renderPanel();
   },err=>{console.error("[검토노트] 알림 불러오기 실패",err)}));
@@ -90,7 +93,7 @@ let seen=+lsGet(KEY+"-seen")||0;
 const lastLog={},MERGE={edit:1,item:1,note:1};
 function log(kind,o){
   if(!db||!ui.room)return;
-  const now=Date.now(),key=kind+":"+(o.ref||"");
+  const now=clock(),key=kind+":"+(o.ref||"");
   if(MERGE[kind]&&lastLog[key]&&now-lastLog[key]<600000)return;
   lastLog[key]=now;
   setDoc(doc(db,"rooms",ui.room,"log",uid()),Object.assign({ts:now,kind:kind,by:ui.name,dev:DEV},o)).catch(e=>console.error("[검토노트] 알림 기록 실패",e));
@@ -120,7 +123,7 @@ function whoStyle(n){const c=PCOL[colOf(n)];return c?' style="background:'+c[1]+
 function whoChip(n){return '<span class="who"'+whoStyle(n)+">"+esc(n)+"</span>"}
 function saveColor(k){
   if(!ui.name||!PCOL[k]||!db||!ui.room)return;
-  S.people[ui.name]=k;setDoc(doc(db,"rooms",ui.room,"people",pkey(ui.name)),{name:ui.name,color:k,ts:Date.now()}).catch(werr);
+  S.people[ui.name]=k;setDoc(doc(db,"rooms",ui.room,"people",pkey(ui.name)),{name:ui.name,color:k,ts:clock()}).catch(werr);
 }
 function docOf(id){return S.docs.find(d=>d.id===id)||null}
 function stampText(ms){const t=new Date(ms);return (t.getMonth()+1)+"."+t.getDate()+" "+String(t.getHours()).padStart(2,"0")+":"+String(t.getMinutes()).padStart(2,"0")}
@@ -133,7 +136,7 @@ function dueState(d){
   if(!d.due||d.done)return "";
   if(d.due<TODAY)return "late";
   if(d.due>TODAY)return "";
-  if(d.dueT){const n=new Date();if(d.dueT<pad(n.getHours())+":"+pad(n.getMinutes()))return "late"}
+  if(d.dueT){const n=new Date(clock());if(d.dueT<pad(n.getHours())+":"+pad(n.getMinutes()))return "late"}
   return "soon";
 }
 function dueText(d){
@@ -442,9 +445,9 @@ const FEED={"new":"서류를 등록했어요",edit:"서류를 고쳤어요",item
 function others(){return S.log.filter(l=>l.dev!==DEV)}
 function ro(w){const c=w.charCodeAt(w.length-1)-0xAC00;if(!(c>=0&&c<11172))return "(으)로";const j=c%28;return j===0||j===8?"로":"으로"}
 function feedTime(ms){
-  const t=new Date(ms),now=Date.now(),hm=pad(t.getHours())+":"+pad(t.getMinutes()),day=ymd(t);
+  const t=new Date(ms),now=clock(),hm=pad(t.getHours())+":"+pad(t.getMinutes()),day=ymd(t);
   if(now-ms<60000&&now>=ms)return "방금";
-  if(day===ymd(new Date()))return hm;
+  if(day===ymd(new Date(clock())))return hm;
   if(day===ymd(new Date(now-864e5)))return "어제 "+hm;
   return (t.getMonth()+1)+"."+t.getDate()+" "+hm;
 }
@@ -468,7 +471,7 @@ function renderBell(){
   b.textContent=n>99?"99+":n;b.hidden=!n;
   document.title=(n?"("+n+") ":"")+"혁신사업단 검토노트";
 }
-function markSeen(){seen=Math.max(Date.now(),S.log.reduce((m,l)=>Math.max(m,l.ts||0),0));lsSet(KEY+"-seen",String(seen));renderBell()}
+function markSeen(){seen=Math.max(clock(),S.log.reduce((m,l)=>Math.max(m,l.ts||0),0));lsSet(KEY+"-seen",String(seen));renderBell()}
 /* ---------- 검색 ---------- */
 function norm(s){return String(s||"").normalize("NFKC").toLowerCase()}
 function terms(){return norm(ui.q).split(/\s+/).filter(Boolean)}
@@ -530,16 +533,20 @@ function searchShell(){
 /* ---------- 팀 대화 (간단한 메모 주고받기) ---------- */
 function talkHtml(){
   if(!S.talk.length)return '<p class="empty">아직 남긴 글이 없어요. 팀원에게 전할 말을 아래에 적어 보세요.</p>';
+  const ts=norm(ui.tq).split(/\s+/).filter(Boolean);
+  const list=ts.length?S.talk.filter(m=>{const l=norm(m.text+"\n"+m.by);return ts.every(t=>l.indexOf(t)>=0)}):S.talk;
+  if(!list.length)return '<p class="empty">\''+esc(ui.tq.trim())+"'이(가) 들어간 글이 없어요.</p>";
   let h="",day="";
-  S.talk.forEach(m=>{
+  list.forEach(m=>{
     const t=new Date(m.ts),k=ymd(t),mine=m.dev===DEV;
-    if(k!==day){day=k;h+='<p class="tkday">'+(k===ymd(new Date())?"오늘":longDate(k))+"</p>"}
-    h+='<div class="tk'+(mine?" mine":"")+'"><span class="tkh">'+(m.by?whoChip(m.by):"<b>이름 없는 팀원</b>")+""+pad(t.getHours())+":"+pad(t.getMinutes())+(mine?'<button type="button" data-act="tkdel" data-id="'+esc(m.id)+'" aria-label="내 글 삭제">'+XICON+"</button>":"")+'</span><p>'+esc(m.text)+"</p></div>";
+    if(k!==day){day=k;h+='<p class="tkday">'+(k===ymd(new Date(clock()))?"오늘":longDate(k))+"</p>"}
+    h+='<div class="tk'+(mine?" mine":"")+'"><span class="tkh">'+(m.by?whoChip(m.by):"<b>이름 없는 팀원</b>")+""+pad(t.getHours())+":"+pad(t.getMinutes())+(mine?'<button type="button" data-act="tkdel" data-id="'+esc(m.id)+'" aria-label="내 글 삭제">'+XICON+"</button>":"")+'</span><p>'+(ts.length?hl(m.text,ts):esc(m.text))+"</p></div>";
   });
   return h;
 }
 function talkShell(){
   return '<div class="band neutral"><span>팀 대화</span><button type="button" data-act="pclose" aria-label="닫기">'+XICON+'</button></div>'+
+    '<div class="srbar tkq"><input id="tkQ" type="search" enterkeyhint="search" autocomplete="off" placeholder="대화에서 찾기" aria-label="대화에서 찾을 말" maxlength="60" value="'+esc(ui.tq)+'"></div>'+
     '<div class="sheet-body" id="tkList" aria-live="polite">'+talkHtml()+"</div>"+
     '<form class="talkbar" id="talkForm" autocomplete="off"><textarea id="tkInput" rows="1" placeholder="팀원에게 남길 말 적기" aria-label="팀원에게 남길 말" maxlength="500"></textarea><button class="btn" type="submit">남기기</button></form>';
 }
@@ -575,7 +582,7 @@ const CATS=[
   {n:"내용 확인 · 보완",w:["확인","불명확","모르겠","보완","구체","근거","설명","수정","재작성","불가"]}
 ];
 function statsData(){
-  const since=ui.stDays?ymd(new Date(Date.now()-ui.stDays*864e5)):"";
+  const since=ui.stDays?ymd(new Date(clock()-ui.stDays*864e5)):"";
   const docs=S.docs.filter(d=>(ui.stType==="all"||d.type===ui.stType)&&(!since||(d.date||"")>=since));
   const g={},dept={};let total=0;
   docs.forEach(d=>d.items.forEach(i=>{
@@ -622,7 +629,7 @@ function renderPanel(){
   const b1=$("psheet").querySelector(".sheet-body");if(b1&&top0)b1.scrollTop=top0;
   if(mode==="talk")talkBottom();
 }
-function closePanel(){if(ui.feed)markSeen();ui.feed=false;ui.people=false;ui.search=false;ui.talk=false;ui.menu=false;ui.stats=false;renderPanel()}
+function closePanel(){if(ui.feed)markSeen();ui.feed=false;ui.people=false;ui.search=false;ui.talk=false;ui.tq="";ui.menu=false;ui.stats=false;renderPanel()}
 function nameHint(){if(ui.name||ui.hinted)return;ui.hinted=true;toast("이름을 저장하면 누가 등록했는지 표시돼요. 메뉴의 꾸미기에서 정할 수 있어요.")}
 
 function renderAll(fromRemote){
@@ -683,7 +690,7 @@ async function tryPass(pass){
 async function startTeam(){
   if(!passCode)return;
   gateState(true,"",true);
-  try{await setDoc(doc(db,"rooms",passCode,"meta","info"),{created:Date.now()});const c=passCode;gateState(false,"",false);join(c);toast("팀 게시판을 열었어요. 팀원에게 사이트 주소와 암호를 알려 주세요.")}
+  try{await setDoc(doc(db,"rooms",passCode,"meta","info"),{created:clock()});const c=passCode;gateState(false,"",false);join(c);toast("팀 게시판을 열었어요. 팀원에게 사이트 주소와 암호를 알려 주세요.")}
   catch(e){console.error("[검토노트] 게시판 시작 실패",e);gateState(false,"게시판을 시작하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.",true)}
 }
 function join(code){passCode="";$("passInput").value="";lsSet(TEAM,code);enter(code)}
@@ -760,7 +767,7 @@ document.addEventListener("click",e=>{
     case "tab":ui.tab=b.dataset.k;ui.arch=false;lsSet(KEY+"-tab",ui.tab);renderTabs();renderList();
       tabIntoView();break;
     case "arch":ui.arch=!ui.arch;renderList();break;
-    case "new":d={id:uid(),type:ui.tab,title:"",status:"review",dept:"",program:"",date:TODAY,due:"",dueT:"",reason:"",done:false,cal:false,memo:"",items:[],notes:[],by:ui.name,ts:Date.now()};S.docs.push(d);create("docs",d);renderAll();openDoc(d.id,true);nameHint();break;
+    case "new":d={id:uid(),type:ui.tab,title:"",status:"review",dept:"",program:"",date:TODAY,due:"",dueT:"",reason:"",done:false,cal:false,memo:"",items:[],notes:[],by:ui.name,ts:clock()};S.docs.push(d);create("docs",d);renderAll();openDoc(d.id,true);nameHint();break;
     case "open":if(ui.people||ui.feed)closePanel();openDoc(id,false);break;
     case "close":closeDoc();break;
     case "save":d=docOf(ui.open);if(!d)break;commitDrafts(d);
@@ -799,6 +806,7 @@ function editLine(t,final){
 document.addEventListener("input",e=>{
   const t=e.target,ds=t.dataset||{};
   if(t.id==="tkInput"){fit(t);return}
+  if(t.id==="tkQ"){ui.tq=t.value;const l=$("tkList");if(l){l.innerHTML=talkHtml();if(ui.tq.trim())l.scrollTop=0;else talkBottom()}return}
   if(t.id==="srInput"){ui.q=t.value;const r=$("srRes");if(r){r.innerHTML=searchHtml();r.scrollTop=0}return}
   if(t.tagName==="TEXTAREA"&&$("sheet").contains(t))fit(t);
   if(ds.it||ds.note){editLine(t,false);return}
@@ -813,9 +821,9 @@ document.addEventListener("submit",e=>{
   const f=e.target,inp=f.querySelector("input[type=text],textarea"),v=inp?inp.value.trim():"";
   if(f.id==="passForm"){if(!$("passBtn").disabled&&$("gateNew").hidden)tryPass($("passInput").value.trim());return}
   if(f.id==="nameBar"||f.id==="nameForm2"){saveName(v);return}
-  if(f.id==="talkForm"){if(!v){inp.focus();return}const now=Date.now();inp.value="";fit(inp);
+  if(f.id==="talkForm"){if(!v){inp.focus();return}const now=clock();inp.value="";fit(inp);
     setDoc(doc(db,"rooms",ui.room,"talk",uid()),{ts:now,by:ui.name,dev:DEV,text:v}).catch(werr);log("talk",{ref:"",title:v.replace(/\s+/g," ").slice(0,80)});nameHint();talkBottom();inp.focus();return}
-  if(f.id==="evForm"){if(!v){inp.focus();return}const ev={id:uid(),date:ui.sel,title:v,done:false,by:ui.name,ts:Date.now()};S.events.push(ev);create("events",ev);logEv("ev",ev);inp.value="";renderCal();renderDay();nameHint();return}
+  if(f.id==="evForm"){if(!v){inp.focus();return}const ev={id:uid(),date:ui.sel,title:v,done:false,by:ui.name,ts:clock()};S.events.push(ev);create("events",ev);logEv("ev",ev);inp.value="";renderCal();renderDay();nameHint();return}
   if(f.classList.contains("addit")){
     const d=docOf(ui.open),sec=f.dataset.sec;if(!d)return;if(!v){inp.focus();return}
     inp.value="";
@@ -836,9 +844,27 @@ NARROW.addEventListener("change",()=>{if(ui.room)renderCal()});
 window.addEventListener("online",setSync);window.addEventListener("offline",setSync);
 $("passShow").addEventListener("change",e=>{$("passInput").type=e.target.checked?"text":"password"});
 
+let clockAt=0;
+async function syncClock(){
+  if(Date.now()-clockAt<36e5)return;
+  try{
+    const t0=Date.now(),r=await fetch(location.pathname+"?t="+t0,{method:"HEAD",cache:"no-store"}),t1=Date.now();
+    const d=Date.parse(r.headers.get("date")||""),age=+(r.headers.get("age")||0)||0;
+    if(!d)return;
+    clockAt=t1;
+    const off=d+age*1000+500-(t0+t1)/2,was=TODAY;
+    OFF=Math.abs(off)>60000?Math.round(off):0;      /* 1분 안쪽 차이는 그대로 둔다 */
+    TODAY=ymd(new Date(clock()));
+    if(TODAY!==was){if(ui.sel===was){ui.sel=TODAY;ui.month=TODAY.slice(0,7)}}
+    if(ui.room)renderAll(true);
+  }catch(e){}
+}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")syncClock()});
+
 /* ---------- 시작 ---------- */
 renderDock();
 try{db=getFirestore(initializeApp(CFG))}catch(e){console.error("[검토노트] 시작 실패",e);failed=e}
 const OLD=oldRooms();
 const first=readCode(lsGet(TEAM));
 if(first)enter(first);else showGate();
+syncClock();
