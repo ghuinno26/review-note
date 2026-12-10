@@ -452,6 +452,18 @@ body.docked .toast{bottom:338px}
 .sr .snip{margin-top:2px;overflow-wrap:anywhere}
 .sr .snip b{font-weight:700}
 mark{background:var(--s-again);color:var(--s-again-ink);border-radius:3px;padding:0 1px}
+.sheet-body>.opts{flex:none;margin:0 -3px}
+.stl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.stc{display:grid;grid-template-columns:112px minmax(0,1fr) 46px;align-items:center;gap:10px;width:100%;min-height:44px;padding:4px 6px;margin:0 -6px;width:calc(100% + 12px);border-radius:10px;text-align:left}
+.stc:hover,.stc[aria-expanded="true"]{background:var(--bg)}
+.stc .sn{font-weight:600;font-size:14px}
+.stc .sb{height:12px;border-radius:6px;background:var(--accent-soft);overflow:hidden}
+.stc .sb i{display:block;height:100%;border-radius:6px;background:var(--accent)}
+.stc b{text-align:right;font-size:13.5px;font-variant-numeric:tabular-nums}
+.ste{list-style:none;margin:2px 0 8px;padding:0 0 0 8px;border-left:2px solid var(--line)}
+.ste .ev-doc{align-items:flex-start;padding:5px 0}
+.ste .ev-doc .sq{margin-top:1px}
+.std{margin:2px 0 0;font-size:14px;line-height:1.6}
 .mn{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
 .mn button{display:flex;align-items:center;gap:14px;width:100%;min-height:60px;padding:8px 10px;border-radius:14px;text-align:left}
 .mn button:hover{background:var(--bg)}
@@ -476,6 +488,6 @@ mark{background:var(--s-again);color:var(--s-again-ink);border-radius:3px;paddin
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script type="module" src="app.js?v=14"></script>
+<script type="module" src="app.js?v=15"></script>
 </body>
 </html>

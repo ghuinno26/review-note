@@ -32,7 +32,7 @@ function lsSet(k,v){try{if(v==null)localStorage.removeItem(k);else localStorage.
 
 const TODAY = ymd(new Date());
 const S = {docs:[],events:[],log:[],talk:[],people:{}};
-const ui = {room:"",tab:"exp",sel:TODAY,month:TODAY.slice(0,7),arch:false,doneEv:false,open:null,isNew:false,confirmDel:false,leaveAsk:false,people:false,feed:false,search:false,talk:false,menu:false,calOpen:lsGet(KEY+"-calopen")==="1",q:"",hinted:false,
+const ui = {room:"",tab:"exp",sel:TODAY,month:TODAY.slice(0,7),arch:false,doneEv:false,open:null,isNew:false,confirmDel:false,leaveAsk:false,people:false,feed:false,search:false,talk:false,menu:false,stats:false,stType:"all",stDays:0,stOpen:"",calOpen:lsGet(KEY+"-calopen")==="1",q:"",hinted:false,
   name:lsGet(KEY+"-name")||"",nameSkip:lsGet(KEY+"-name-skip")==="1"};
 const tb = lsGet(KEY+"-tab"); if(tb&&TYPES.some(t=>t.k===tb))ui.tab=tb;
 
@@ -549,33 +549,80 @@ function talkBottom(){const l=$("tkList");if(l)l.scrollTop=l.scrollHeight}
 const MSVG=d=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+"</svg>";
 const MI={look:MSVG('<path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-1 2-2 0-1.5 1-2 2.5-2H18a3 3 0 0 0 3-3c0-4.4-4-9-9-9z"/><circle cx="7.5" cy="11.5" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="15" cy="8" r="1"/>'),
   share:MSVG('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'),
+  stat:MSVG('<path d="M5 20V10M12 20V4M19 20v-7"/>'),
   down:MSVG('<path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 19.5h14"/>')};
 function menuHtml(){
   const it=(act,ic,t,s)=>'<li><button type="button" data-act="'+act+'">'+ic+"<span><b>"+t+"</b><small>"+s+"</small></span></button></li>";
   return '<div class="band neutral"><span>메뉴</span><button type="button" data-act="pclose" aria-label="닫기">'+XICON+'</button></div><div class="sheet-body"><ul class="mn">'+
     it("look",MI.look,"꾸미기","색과 글꼴, 내 이름과 이름 색을 바꿔요")+
     it("share",MI.share,"주소 복사","팀원에게 보낼 사이트 주소를 복사해요")+
+    it("stats",MI.stat,"자주 틀리는 항목","검토 사항을 묶어 많이 나온 순서로 봐요")+
     it("export",MI.down,"엑셀로 내보내기","모든 서류와 일정을 xlsx 파일로 받아요")+
     it("exportcsv",MI.down,"CSV로 내보내기","모든 서류를 CSV 파일로 받아요")+"</ul></div>";
 }
-function panelOn(){return ui.people||ui.feed||ui.search||ui.talk||ui.menu}
+function panelOn(){return ui.people||ui.feed||ui.search||ui.talk||ui.menu||ui.stats}
+
+/* ---------- 자주 틀리는 항목: 검토 사항을 낱말로 묶어 많이 나온 순서로 보여 준다 ---------- */
+const CATS=[
+  {n:"누락 · 미첨부",w:["누락","빠짐","빠졌","빠져","없음","없습","미첨부","미제출","미기재","미작성","안 붙","첨부 필요","첨부필요"]},
+  {n:"불일치",w:["불일치","다름","다르","다릅","상이","맞지 않","안 맞","차이"]},
+  {n:"금액 · 예산",w:["금액","단가","합계","산출","예산","수량","비목","강사료","수당","단위","부가세","원가"]},
+  {n:"날짜 · 기간",w:["날짜","일자","기간","결의일","기한","일정","요일","시간"]},
+  {n:"증빙 서류",w:["증빙","영수증","견적서","거래명세","검수","계약서","통장","사진","명단","이력서","출석부","결과보고"]},
+  {n:"서명 · 결재",w:["서명","날인","도장","결재","직인"]},
+  {n:"오탈자 · 서식",w:["오타","오탈자","서식","양식","표기","띄어","맞춤법","글자","번호"]},
+  {n:"인원 · 대상",w:["인원","학생","참여","대상","학과","명 "]},
+  {n:"내용 확인 · 보완",w:["확인","불명확","모르겠","보완","구체","근거","설명","수정","재작성","불가"]}
+];
+function statsData(){
+  const since=ui.stDays?ymd(new Date(Date.now()-ui.stDays*864e5)):"";
+  const docs=S.docs.filter(d=>(ui.stType==="all"||d.type===ui.stType)&&(!since||(d.date||"")>=since));
+  const g={},dept={};let total=0;
+  docs.forEach(d=>d.items.forEach(i=>{
+    const t=norm(i.text);if(!t.trim())return;total++;
+    const hit=CATS.filter(c=>c.w.some(w=>t.indexOf(w)>=0)).map(c=>c.n);
+    (hit.length?hit:["그 밖"]).forEach(n=>{(g[n]=g[n]||[]).push({d:d,i:i})});
+    if(d.dept)dept[d.dept]=(dept[d.dept]||0)+1;
+  }));
+  return {docs:docs.length,total:total,cats:Object.keys(g).map(n=>({n:n,list:g[n]})).sort((x,y)=>(x.n==="그 밖")-(y.n==="그 밖")||y.list.length-x.list.length),
+    dept:Object.keys(dept).map(n=>[n,dept[n]]).sort((x,y)=>y[1]-x[1]).slice(0,5)};
+}
+function statsHtml(){
+  const r=statsData(),chip=(act,k,t,on)=>'<button type="button" class="fo" data-act="'+act+'" data-k="'+k+'" aria-pressed="'+on+'">'+t+"</button>";
+  let h='<div class="band neutral"><span>자주 틀리는 항목</span><button type="button" data-act="pclose" aria-label="닫기">'+XICON+'</button></div><div class="sheet-body">'+
+    '<div class="opts">'+chip("sttype","all","전체",ui.stType==="all")+TYPES.map(t=>chip("sttype",t.k,t.name,ui.stType===t.k)).join("")+"</div>"+
+    '<div class="opts">'+[[0,"전체 기간"],[30,"최근 30일"],[90,"최근 90일"]].map(p=>chip("stdays",p[0],p[1],ui.stDays===p[0])).join("")+"</div>";
+  if(!r.total)return h+'<p class="empty">이 조건에 맞는 검토 사항이 아직 없어요.</p></div>';
+  const max=Math.max.apply(null,r.cats.map(c=>c.list.length));
+  h+='<p class="hint">서류 '+r.docs+"건에 적힌 검토 사항 "+r.total+'건을 낱말로 묶었어요. 한 항목이 여러 묶음에 들어갈 수 있어요.</p><ul class="stl">';
+  r.cats.forEach(c=>{
+    const open=ui.stOpen===c.n;
+    h+='<li><button type="button" class="stc" data-act="stcat" data-k="'+esc(c.n)+'" aria-expanded="'+open+'"><span class="sn">'+esc(c.n)+'</span><span class="sb"><i style="width:'+Math.max(4,Math.round(c.list.length/max*100))+'%"></i></span><b>'+c.list.length+"건</b></button>";
+    if(open){h+='<ul class="ste">';c.list.slice(0,30).forEach(o=>{h+='<li><button type="button" class="ev-doc" data-act="open" data-id="'+o.d.id+'"><span class="sq '+o.d.type+'"></span><span class="t">'+esc(o.i.text)+"<small>"+esc([o.d.title||"제목 없는 서류",o.d.dept,o.d.date?shortDate(o.d.date):""].filter(Boolean).join(" · "))+"</small></span></button></li>"});
+      h+="</ul>"+(c.list.length>30?'<p class="hint">앞의 30건만 보여요.</p>':"")}
+    h+="</li>";
+  });
+  h+="</ul>";
+  if(r.dept.length)h+='<div class="sr"><h5>검토 사항이 많은 부서</h5><p class="std">'+r.dept.map(d=>esc(d[0])+" <b>"+d[1]+"건</b>").join(", ")+"</p></div>";
+  return h+"</div>";
+}
 
 let panelMode="";
 function renderPanel(){
-  const sc=$("pscrim"),mode=ui.menu?"menu":ui.search?"search":ui.talk?"talk":ui.feed?"feed":ui.people?"people":"";
+  const sc=$("pscrim"),mode=ui.menu?"menu":ui.stats?"stats":ui.search?"search":ui.talk?"talk":ui.feed?"feed":ui.people?"people":"";
   sc.classList.toggle("attop",mode==="search"||mode==="talk"||mode==="menu");$("psheet").classList.toggle("tkbox",mode==="talk");
   if(!mode){panelMode="";sc.hidden=true;if(!ui.open)document.documentElement.style.overflow="";return}
   if(mode==="search"&&panelMode==="search"&&$("srRes")){$("srRes").innerHTML=searchHtml();return}   /* 입력칸은 그대로 두고 결과만 바꾼다 */
   if(mode==="talk"&&panelMode==="talk"&&$("tkList")){const l=$("tkList"),near=l.scrollHeight-l.scrollTop-l.clientHeight<60;l.innerHTML=talkHtml();if(near)talkBottom();return}
   const b0=$("psheet").querySelector(".sheet-body"),top0=panelMode===mode&&b0?b0.scrollTop:0;
   panelMode=mode;
-  $("psheet").innerHTML=mode==="menu"?menuHtml():mode==="search"?searchShell():mode==="talk"?talkShell():mode==="feed"?feedHtml():peopleHtml();
-  $("psheet").setAttribute("aria-label",mode==="menu"?"메뉴":mode==="search"?"검색":mode==="talk"?"팀 대화":mode==="feed"?"알림":"사람별 진행 업무");
+  $("psheet").innerHTML=mode==="menu"?menuHtml():mode==="stats"?statsHtml():mode==="search"?searchShell():mode==="talk"?talkShell():mode==="feed"?feedHtml():peopleHtml();
+  $("psheet").setAttribute("aria-label",mode==="menu"?"메뉴":mode==="stats"?"자주 틀리는 항목":mode==="search"?"검색":mode==="talk"?"팀 대화":mode==="feed"?"알림":"사람별 진행 업무");
   sc.hidden=false;document.documentElement.style.overflow="hidden";
   const b1=$("psheet").querySelector(".sheet-body");if(b1&&top0)b1.scrollTop=top0;
   if(mode==="talk")talkBottom();
 }
-function closePanel(){if(ui.feed)markSeen();ui.feed=false;ui.people=false;ui.search=false;ui.talk=false;ui.menu=false;renderPanel()}
+function closePanel(){if(ui.feed)markSeen();ui.feed=false;ui.people=false;ui.search=false;ui.talk=false;ui.menu=false;ui.stats=false;renderPanel()}
 function nameHint(){if(ui.name||ui.hinted)return;ui.hinted=true;toast("이름을 저장하면 누가 등록했는지 표시돼요. 메뉴의 꾸미기에서 정할 수 있어요.")}
 
 function renderAll(fromRemote){
@@ -653,7 +700,7 @@ function enter(code){
   renderName();connect();renderAll();tabIntoView();moveOld();
 }
 function showGate(){
-  unsub.forEach(f=>f());unsub=[];ui.room="";S.docs=[];S.events=[];S.log=[];ui.people=false;ui.feed=false;ui.search=false;ui.talk=false;ui.menu=false;S.talk=[];ui.q="";panelMode="";$("pscrim").hidden=true;renderBell();
+  unsub.forEach(f=>f());unsub=[];ui.room="";S.docs=[];S.events=[];S.log=[];ui.people=false;ui.feed=false;ui.search=false;ui.talk=false;ui.menu=false;ui.stats=false;S.talk=[];ui.q="";panelMode="";$("pscrim").hidden=true;renderBell();
   $("topBtns").hidden=true;$("gate").hidden=false;$("main").hidden=true;$("note").hidden=true;$("nameBar").hidden=true;$("failBar").hidden=true;
   document.querySelectorAll(".top .ib,#sync").forEach(e=>{e.hidden=true});
   $("dock").hidden=true;document.body.classList.remove("docked");
@@ -678,6 +725,10 @@ document.addEventListener("click",e=>{
     case "retrypass":passCode="";gateState(false,"",false);$("passInput").value="";$("passInput").focus();break;
     case "share":copyLink();if(ui.menu)closePanel();break;
     case "menu":ui.feed=false;ui.people=false;ui.search=false;ui.talk=false;ui.menu=true;renderPanel();break;
+    case "stats":ui.menu=false;ui.stats=true;ui.stOpen="";renderPanel();break;
+    case "sttype":ui.stType=b.dataset.k;ui.stOpen="";renderPanel();break;
+    case "stdays":ui.stDays=+b.dataset.k;ui.stOpen="";renderPanel();break;
+    case "stcat":ui.stOpen=ui.stOpen===b.dataset.k?"":b.dataset.k;renderPanel();break;
     case "calopen":ui.calOpen=!ui.calOpen;lsSet(KEY+"-calopen",ui.calOpen?"1":null);if(!ui.calOpen)ui.month=ui.sel.slice(0,7);renderCal();break;
     case "search":ui.feed=false;ui.people=false;ui.search=true;renderPanel();x=$("srInput");if(x){x.focus();x.select()}break;
     case "talk":ui.feed=false;ui.people=false;ui.search=false;ui.talk=true;renderPanel();break;
