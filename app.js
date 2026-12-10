@@ -174,7 +174,7 @@ function renderDay(){
   const evs=S.events.filter(e=>e.date===ui.sel).sort((a,b)=>(a.ts||0)-(b.ts||0)),open=evs.filter(e=>!e.done),done=evs.filter(e=>e.done);
   const docs=S.docs.filter(d=>!d.done&&d.cal&&calDate(d)===ui.sel).sort((x,y)=>(x.dueT||"99").localeCompare(y.dueT||"99"));let h="";
   open.forEach(e=>{h+='<li class="ev"><button type="button" class="chk" data-act="evdone" data-id="'+e.id+'" aria-label="'+esc(e.title)+' 완료로 표시">'+CHECK+'</button><span class="txt">'+esc(e.title)+'</span>'+(e.by?whoChip(e.by):"")+'<button type="button" class="x" data-act="evdel" data-id="'+e.id+'" aria-label="'+esc(e.title)+' 삭제">'+XICON+"</button></li>"});
-  docs.forEach(d=>{h+='<li><button type="button" class="ev-doc" data-act="open" data-id="'+d.id+'"><span class="sq '+d.type+'"></span><span class="t">'+esc(d.title||"제목 없는 서류")+"<small>"+esc([typeName(d.type),STATUS[d.status],d.due?"마감"+(d.dueT?" "+d.dueT:""):"",whoLine(d)].filter(Boolean).join(" · "))+"</small></span></button></li>"});
+  docs.forEach(d=>{h+='<li><button type="button" class="ev-doc" data-act="open" data-id="'+d.id+'"><span class="sq '+d.type+'"></span><span class="t">'+esc(d.title||"제목 없는 서류")+"<small>"+esc([typeName(d.type),STATUS[d.status],d.due?"마감"+(d.dueT?" "+d.dueT:""):"",edited(d)].filter(Boolean).join(" · "))+"</small></span>"+(d.by?whoChip(d.by):"")+"</button></li>"});
   if(!open.length&&!docs.length)h+='<li class="empty">'+(loaded("events")?"적어 둔 일정이 없어요.":"불러오는 중…")+"</li>";
   if(done.length){
     h+='<li><button type="button" class="link" data-act="toggledone" aria-expanded="'+ui.doneEv+'">완료한 일정 '+done.length+"건 "+(ui.doneEv?"숨기기":"보기")+"</button></li>";
