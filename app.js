@@ -13,8 +13,8 @@ const CFG = {
 
 const KEY = "reviewnote";
 const TYPES = [{k:"plan",name:"추진계획"},{k:"exp",name:"지출결의서"},{k:"bud",name:"예산청구서"},{k:"etc",name:"기타(혁신)"},{k:"etc2",name:"기타(그 외)"}];
-const STATUS = {review:"검토중","return":"반송",again:"재접수"};
-const SECS = [{k:"first",name:"1차 검토"},{k:"again",name:"재접수 확인"}];
+const STATUS = {review:"검토중","return":"반송"};   /* 예전의 "재접수" 상태는 검토중으로 보여 준다 */
+const SECS = [{k:"first",name:"검토 사항"}];   /* 예전 "재접수 확인" 칸에 적은 항목도 여기에 함께 보여 준다 */
 const DOW = ["일","월","화","수","목","금","토"];
 const CHECK = '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2.5 7.4 3 3 6-6.6"/></svg>';
 const XICON = '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m3 3 8 8M11 3l-8 8"/></svg>';
@@ -242,7 +242,7 @@ function renderSheet(){
   '<button type="button" class="calrow'+(d.cal?" on":"")+'" data-act="cal" aria-pressed="'+!!d.cal+'"><span class="box">'+CHECK+'</span><span class="ct">달력에 표시<small id="calHint">'+calHint(d)+'</small></span></button>'+
   "</div>";
   SECS.forEach(s=>{
-    const its=d.items.filter(i=>i.sec===s.k),ok=its.filter(i=>i.ok).length;
+    const its=d.items,ok=its.filter(i=>i.ok).length;
     h+='<div class="sec"><h4>'+s.name+(its.length?"<small>"+ok+"/"+its.length+"</small>":"")+'</h4><ul class="items">';
     its.forEach(i=>{h+='<li class="it'+(i.ok?" on":"")+'"><button type="button" class="box'+(i.ok?" on":"")+'" data-act="tick" data-id="'+i.id+'" aria-pressed="'+!!i.ok+'" aria-label="'+esc(i.text)+'">'+CHECK+'</button><span class="txw"><textarea class="tx" rows="1" data-it="'+i.id+'" aria-label="'+s.name+' 항목 고치기" maxlength="500">'+esc(i.text)+"</textarea>"+edby(i)+"</span>"+(i.by?whoChip(i.by):"")+'<button type="button" class="x" data-act="itdel" data-id="'+i.id+'" aria-label="'+esc(i.text)+' 삭제">'+XICON+"</button></li>"});
     h+='</ul><form class="addit" data-sec="'+s.k+'" autocomplete="off"><textarea rows="1" id="add-'+s.k+'" placeholder="'+(s.k==="first"?"틀린 부분 적기":"다시 확인할 부분 적기")+'" aria-label="'+s.name+' 항목 적기" maxlength="500"></textarea><button class="btn" type="submit">추가</button></form></div>';
@@ -259,7 +259,7 @@ function renderSheet(){
   ADDS.forEach(k=>{const n=$("add-"+k);if(n&&keep[k])n.value=keep[k]});
   fitAll();const body1=$("sheet").querySelector(".sheet-body");if(body1&&top0)body1.scrollTop=top0;
 }
-const ADDS=["first","again","note"];let sheetFor=null;
+const ADDS=["first","note"];let sheetFor=null;
 /* 여러 줄 입력칸 높이를 내용에 맞춘다 */
 function fit(t){t.style.height="auto";t.style.height=(t.scrollHeight+t.offsetHeight-t.clientHeight)+"px"}
 function fitAll(){$("sheet").querySelectorAll("textarea").forEach(fit)}
@@ -299,7 +299,7 @@ function exportRows(list){
   const rows=[];
   list.slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.title).localeCompare(String(b.title))).forEach(d=>{
     const base=[typeName(d.type),d.title,d.dept,d.program,d.date,d.due,STATUS[d.status]||"",d.done?"예":"아니오"];
-    const lines=d.items.map(i=>[i.sec==="again"?"재접수 확인":"1차 검토",i.text,i.by||"",i.ok?"예":"아니오"])
+    const lines=d.items.map(i=>["검토 사항",i.text,i.by||"",i.ok?"예":"아니오"])
       .concat(d.memo?[["메모",d.memo,"",""]]:[])
       .concat(d.notes.map(n=>["메모",n.text,n.by||"",""]));
     if(!lines.length)rows.push(base.concat(["","","",""]));
@@ -455,7 +455,7 @@ function feedHtml(){
   else{
     h+='<ul class="nts">';
     list.forEach(l=>{
-      const isEv=l.kind.slice(0,2)==="ev",what=l.kind==="status"?"상태를 '"+(STATUS[l.st]||"")+"'"+ro(STATUS[l.st]||"")+" 바꿨어요":(FEED[l.kind]||"내용을 바꿨어요");
+      const isEv=l.kind.slice(0,2)==="ev",what=l.kind==="status"?(STATUS[l.st]?"상태를 '"+STATUS[l.st]+"'"+ro(STATUS[l.st])+" 바꿨어요":"상태를 바꿨어요"):(FEED[l.kind]||"내용을 바꿨어요");
       const sub=l.kind==="talk"?[l.title]:isEv?[l.title,l.date?shortDate(l.date)+" "+DOW[parse(l.date).getDay()]+"요일":""]:[l.title||"제목 없는 서류",typeName(l.type)];
       h+='<li><button type="button" class="nt'+(l.ts>seen?" new":"")+'" data-act="feedgo" data-id="'+esc(l.id)+'"><span class="dot"></span><span class="b"><strong>'+esc(l.by||"이름 없는 팀원")+"</strong> 님이 "+esc(what)+"<small>"+esc(sub.filter(Boolean).join(" · "))+'</small></span><time>'+feedTime(l.ts)+"</time></button></li>";
     });
@@ -495,7 +495,7 @@ function searchHtml(){
   const has=s=>{const l=norm(s);return ts.some(t=>l.indexOf(t)>=0)},docs=[];
   S.docs.forEach(d=>{
     const f=[["",d.title],["부서",d.dept],["프로그램",d.program]]
-      .concat(d.items.map(i=>[i.sec==="again"?"재접수 확인":"1차 검토",i.text]))
+      .concat(d.items.map(i=>["검토 사항",i.text]))
       .concat(d.memo?[["메모",d.memo]]:[]).concat(d.notes.map(n=>["메모",n.text]));
     const all=norm(f.map(x=>x[1]).concat([d.by,d.eby]).join("\n"));
     if(ts.every(t=>all.indexOf(t)>=0))docs.push({d:d,hits:f.filter(x=>x[0]&&has(x[1]))});
