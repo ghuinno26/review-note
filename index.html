@@ -11,14 +11,14 @@
 <link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&display=swap" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css" rel="stylesheet">
 <style>
-/* 설계: 파스텔 인덱스 탭이 달린 서류철. 위는 탁상 달력, 아래는 종류별로 넘겨 보는 서류 한 장. 색 테마(--b,--a,--p-*,--k-*)와 글꼴(data-font)은 꾸미기에서 바꾼다. */
+/* 설계: 색 서류철. 종류별 색 서류철 안에 흰 서류가 겹쳐 꽂혀 있고, 메모는 노란 붙임쪽지. 휴대폰 달력은 한 주만 보이고 펼치면 한 달. 색 테마(--b,--a,--p-*,--k-*)와 글꼴(data-font)은 꾸미기에서 바꾼다. */
 :root{
   --b:#F3F5FB; --a:#4D6CE1; --p-plan:#CFE0FF; --k-plan:#2B4FB3; --p-exp:#FFD9C7; --k-exp:#9D4721; --p-bud:#C7EEDB; --k-bud:#1B6E4A; --p-etc:#E1D7FF; --k-etc:#5A3FB0; --p-etc2:#FBD9E8; --k-etc2:#A33A6B;
   --bg:var(--b); --paper:#FFFFFF; --ink:#222A3F; --muted:#6B7488; --line:#E4E8F1; --accent:var(--a); --on-accent:#FFFFFF; --ok:#26865C; --on-ok:#FFFFFF;
   --accent-soft:color-mix(in srgb,var(--accent) 12%,var(--paper));
   --t-plan:var(--p-plan); --t-plan-ink:var(--k-plan); --t-exp:var(--p-exp); --t-exp-ink:var(--k-exp); --t-bud:var(--p-bud); --t-bud-ink:var(--k-bud); --t-etc:var(--p-etc); --t-etc-ink:var(--k-etc); --t-etc2:var(--p-etc2); --t-etc2-ink:var(--k-etc2);
   --s-review:#E6EEFF; --s-review-ink:#2E57C7; --s-return:#FFE3E5; --s-return-ink:#C22F3B; --s-again:#FFF0CC; --s-again-ink:#8A5700;
-  --sun:#D2485A; --sat:#3F6BD8; --shadow:0 1px 2px rgba(48,66,130,.06),0 8px 24px rgba(48,66,130,.07);
+  --stick:#FFF6C8; --stick-ink:#6B5300; --sun:#D2485A; --sat:#3F6BD8; --shadow:0 1px 2px rgba(48,66,130,.06),0 8px 24px rgba(48,66,130,.07);
   --dw:400; --fb:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;
   --body:var(--fb); --display:"Gowun Dodum",var(--fb);
 }
@@ -26,12 +26,12 @@
   --bg:color-mix(in srgb,var(--a) 6%,#141722); --paper:#1D2232; --ink:#E9ECF5; --muted:#9AA3B8; --line:#2D3450; --accent:color-mix(in srgb,var(--a) 48%,#fff); --on-accent:#141722; --ok:#5FD3A2; --on-ok:#10231B;
   --t-plan:color-mix(in srgb,var(--k-plan) 44%,#141722); --t-plan-ink:var(--p-plan); --t-exp:color-mix(in srgb,var(--k-exp) 44%,#141722); --t-exp-ink:var(--p-exp); --t-bud:color-mix(in srgb,var(--k-bud) 44%,#141722); --t-bud-ink:var(--p-bud); --t-etc:color-mix(in srgb,var(--k-etc) 44%,#141722); --t-etc-ink:var(--p-etc); --t-etc2:color-mix(in srgb,var(--k-etc2) 44%,#141722); --t-etc2-ink:var(--p-etc2);
   --s-review:#26386B; --s-review-ink:#C2D2FF; --s-return:#5A2530; --s-return-ink:#FFC4C9; --s-again:#54421A; --s-again-ink:#FFE2A1;
-  --sun:#FF8E9B; --sat:#8FB0FF; --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.28);}}
+  --stick:#3F3820; --stick-ink:#F3E3A6; --sun:#FF8E9B; --sat:#8FB0FF; --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.28);}}
 :root[data-theme="dark"]{color-scheme:dark;
   --bg:color-mix(in srgb,var(--a) 6%,#141722); --paper:#1D2232; --ink:#E9ECF5; --muted:#9AA3B8; --line:#2D3450; --accent:color-mix(in srgb,var(--a) 48%,#fff); --on-accent:#141722; --ok:#5FD3A2; --on-ok:#10231B;
   --t-plan:color-mix(in srgb,var(--k-plan) 44%,#141722); --t-plan-ink:var(--p-plan); --t-exp:color-mix(in srgb,var(--k-exp) 44%,#141722); --t-exp-ink:var(--p-exp); --t-bud:color-mix(in srgb,var(--k-bud) 44%,#141722); --t-bud-ink:var(--p-bud); --t-etc:color-mix(in srgb,var(--k-etc) 44%,#141722); --t-etc-ink:var(--p-etc); --t-etc2:color-mix(in srgb,var(--k-etc2) 44%,#141722); --t-etc2-ink:var(--p-etc2);
   --s-review:#26386B; --s-review-ink:#C2D2FF; --s-return:#5A2530; --s-return-ink:#FFC4C9; --s-again:#54421A; --s-again-ink:#FFE2A1;
-  --sun:#FF8E9B; --sat:#8FB0FF; --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.28);}
+  --stick:#3F3820; --stick-ink:#F3E3A6; --sun:#FF8E9B; --sat:#8FB0FF; --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.28);}
 :root[data-font="pretendard"]{--display:var(--fb);--dw:700}
 :root[data-font="gowun"]{--body:"Gowun Dodum",var(--fb);--display:var(--body);font-synthesis:none}
 :root[data-font="jua"]{--body:"Jua",var(--fb);--display:var(--body);font-synthesis:none}
@@ -71,16 +71,16 @@ window.__look={P:P,F:F,cur:look,apply:apply};
 
 <style>
 .app{max-width:1120px;margin:0 auto;padding:18px 16px 40px}
-.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 8px;padding:4px 2px 16px}
-.top h1{margin:0;flex:1 1 0;min-width:0;font:var(--dw) 23px/1.2 var(--display);letter-spacing:-.01em;text-wrap:balance}
-.top .btns{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:8px}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:4px 2px 12px}
+.top h1{margin:0;flex:1 1 0;min-width:0;font:var(--dw) 25px/1.2 var(--display);letter-spacing:-.02em;text-wrap:balance}
+.top .btns{flex:1 1 100%;display:flex;justify-content:space-between}
 .top .btns[hidden]{display:none}
-.bell{display:inline-flex;align-items:center;gap:6px}
-.bell .n{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--s-return-ink);color:var(--paper);font-size:11.5px;font-weight:700;display:grid;place-items:center;line-height:1}
-.bell .n[hidden]{display:none}
-.top .ghost{height:34px;padding:0 10px;font-size:13px}
-@media (min-width:480px){.top .ghost{height:38px;padding:0 14px;font-size:14px}}
-@media (min-width:620px){.top h1{flex:1 1 auto}.top .btns{flex:none}}
+.ib{position:relative;flex:1 1 0;max-width:72px;height:54px;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--ink);font-size:11.5px;font-weight:600}
+.ib svg{width:23px;height:23px;color:var(--accent)}
+.ib:hover{background:var(--paper)}
+.ib .n{position:absolute;top:2px;left:50%;margin-left:5px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--s-return-ink);color:var(--paper);font-size:11px;font-weight:700;display:grid;place-items:center;line-height:1}
+.ib .n[hidden]{display:none}
+@media (min-width:620px){.top h1{flex:1 1 auto}.top .btns{flex:none;gap:4px}.ib{flex:none;width:62px}}
 .badge.warn{color:var(--s-again-ink);background:var(--s-again)}
 .badge.bad{color:var(--s-return-ink);background:var(--s-return)}
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;background:var(--paper);border-radius:16px;box-shadow:var(--shadow);padding:12px 14px;margin-bottom:16px}
@@ -113,12 +113,11 @@ window.__look={P:P,F:F,cur:look,apply:apply};
   <h1>혁신사업단 검토노트</h1>
   <span class="badge warn" id="sync" hidden>연결 중…</span>
   <div class="btns" id="topBtns" hidden>
-    <button type="button" class="ghost" data-act="search" hidden>검색</button>
-    <button type="button" class="ghost" data-act="talk" hidden>대화</button>
-    <button type="button" class="ghost bell" data-act="feed" hidden>알림<span class="n" id="bellN" hidden>0</span></button>
-    <button type="button" class="ghost" data-act="people" hidden>사람별</button>
-    <button type="button" class="ghost" data-act="share" hidden>주소 복사</button>
-    <button type="button" class="ghost" id="lookBtn" data-act="look" aria-expanded="false" aria-controls="dock" hidden>꾸미기</button>
+    <button type="button" class="ib" data-act="search" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.6-4.6"/></svg>검색</button>
+    <button type="button" class="ib" data-act="talk" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 15a2 2 0 0 1-2 2H8l-4 3.5V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2z"/></svg>대화</button>
+    <button type="button" class="ib" data-act="feed" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 16V11a6 6 0 1 0-12 0v5l-1.5 2h15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg>알림<span class="n" id="bellN" hidden>0</span></button>
+    <button type="button" class="ib" data-act="people" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M15.5 4.8a3.4 3.4 0 0 1 0 6.4M18 14.8c2 .7 3.2 2.4 3.5 5.2"/></svg>사람별</button>
+    <button type="button" class="ib" data-act="menu" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>메뉴</button>
   </div>
 </header>
 <section class="gate" id="gate" hidden>
@@ -146,9 +145,9 @@ window.__look={P:P,F:F,cur:look,apply:apply};
 <main class="cols" id="main" hidden>
 
 <style>
-.cal{background:var(--paper);border-radius:22px;box-shadow:var(--shadow);padding:18px 14px 14px;min-width:0}
+.cal{background:var(--paper);border-radius:24px;box-shadow:var(--shadow);padding:18px 14px 14px;min-width:0}
 .cal-head{display:flex;align-items:baseline;gap:8px;padding:0 6px 12px}
-.cal-head h2{margin:0;font:var(--dw) 22px/1 var(--display)}
+.cal-head h2{margin:0;font:var(--dw) 24px/1 var(--display)}
 .cal-head .yr{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
 .cal-nav{margin-left:auto;display:flex;align-items:center;gap:2px}
 .cal-nav button{height:34px;min-width:34px;border-radius:10px;color:var(--muted);font-size:13px;font-weight:600}
@@ -174,6 +173,21 @@ window.__look={P:P,F:F,cur:look,apply:apply};
 .legend span{display:flex;align-items:center;gap:5px}
 .legend i{width:6px;height:6px;border-radius:50%;background:var(--ink)}
 .legend i.d{border-radius:1.5px;background:var(--t-exp-ink)}
+/* 휴대폰에서는 고른 날이 든 한 주만 보이고, '달력 펼치기'로 한 달을 본다 */
+.wk-tog{display:flex;align-items:center;justify-content:center;gap:4px;width:100%;height:34px;margin-top:2px;color:var(--muted);font-size:13px;font-weight:600;border-radius:10px}
+.wk-tog:hover{background:var(--bg)}
+.wk-tog svg{transition:transform .15s}
+.wk-tog[aria-expanded="true"] svg{transform:rotate(180deg)}
+@media (max-width:939px){
+  .cal.wk .day.wk-off{display:none}
+  .cal.wk .day{height:64px;gap:5px;padding-top:6px}
+  .cal.wk .day .n{width:36px;height:36px;font-size:16px}
+  .cal.wk .day.out .n{opacity:1;color:var(--ink)}
+  .cal.wk .day.out.sun .n{color:var(--sun)}.cal.wk .day.out.sat .n{color:var(--sat)}
+  .cal.wk .day.out.today .n{color:var(--on-accent)}
+  .cal.wk .legend{display:none}
+}
+@media (min-width:940px){.wk-tog{display:none}}
 .dayp{margin-top:12px;border-top:1px dashed var(--line);padding:14px 6px 2px}
 .dayp h3{margin:0 0 8px;font:var(--dw) 16px/1.3 var(--display)}
 .dayp ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
@@ -201,17 +215,18 @@ window.__look={P:P,F:F,cur:look,apply:apply};
 .chk{position:relative}.chk::before{content:"";position:absolute;inset:-9px}
 .chk svg{width:14px;height:14px}
 </style>
-<section class="cal" aria-label="달력">
+<section class="cal" id="cal" aria-label="달력">
   <div class="cal-head">
     <h2 id="calTitle"></h2><span class="yr" id="calYear"></span>
     <div class="cal-nav">
-      <button type="button" data-act="prev" aria-label="이전 달"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4 6 9l5 5"/></svg></button>
+      <button type="button" id="calPrev" data-act="prev" aria-label="이전 달"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4 6 9l5 5"/></svg></button>
       <button type="button" class="today-btn" data-act="today">오늘</button>
-      <button type="button" data-act="next" aria-label="다음 달"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 4 5 5-5 5"/></svg></button>
+      <button type="button" id="calNext" data-act="next" aria-label="다음 달"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 4 5 5-5 5"/></svg></button>
     </div>
   </div>
   <div class="dow" aria-hidden="true"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
   <div class="grid" id="calGrid"></div>
+  <button type="button" class="wk-tog" id="wkTog" data-act="calopen" aria-expanded="false"><span id="wkTogT">달력 펼치기</span><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.5 5.5 3.5 3.5 3.5-3.5"/></svg></button>
   <div class="legend"><span><i></i>일정</span><span><i class="d"></i>달력에 넣은 서류</span></div>
   <div class="dayp">
     <h3 id="dayTitle"></h3>
@@ -225,25 +240,30 @@ window.__look={P:P,F:F,cur:look,apply:apply};
 
 <style>
 .docs{min-width:0}
-.tabs{display:flex;gap:3px;padding:0 8px;overflow-x:auto;scrollbar-width:none}
+.tabs{display:flex;gap:4px;padding:0 2px;overflow-x:auto;scrollbar-width:none}
 .tabs::-webkit-scrollbar{display:none}
-.tab{flex:none;height:38px;margin-top:6px;padding:0 8px;border-radius:12px 12px 0 0;font-size:13px;font-weight:500;white-space:nowrap;display:flex;align-items:center;gap:4px;transition:background .15s}
+.tab{flex:none;height:40px;margin-top:6px;padding:0 10px;border-radius:14px 14px 0 0;font-size:13.5px;font-weight:500;white-space:nowrap;display:flex;align-items:center;gap:4px;transition:background .15s}
 @media (min-width:480px){.tab{padding:0 13px;font-size:14px;gap:6px}}
 .tab[aria-selected="false"]:hover{background:color-mix(in srgb,var(--tb) 78%,var(--bg))}
-.tab[aria-selected="true"]{height:44px;margin-top:0;font-weight:700}
+.tab[aria-selected="true"]{height:46px;margin-top:0;font-weight:700}
 .tab .c{font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums;opacity:.75}
 .plan{--tb:var(--t-plan);--tk:var(--t-plan-ink)}.exp{--tb:var(--t-exp);--tk:var(--t-exp-ink)}.bud{--tb:var(--t-bud);--tk:var(--t-bud-ink)}.etc{--tb:var(--t-etc);--tk:var(--t-etc-ink)}.etc2{--tb:var(--t-etc2);--tk:var(--t-etc2-ink)}
 .tab,.band,.sq{background:var(--tb);color:var(--tk)}
 .tab[aria-selected="false"]{background:color-mix(in srgb,var(--tb) 52%,var(--bg))}
-.paper{background:var(--paper);border-radius:22px;box-shadow:var(--shadow);overflow:hidden}
-.band{height:8px}
-.paper-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px 8px}
-.paper-head h2{margin:0;font:var(--dw) 19px/1.2 var(--display)}
+/* 색 서류철 안에 흰 서류 한 장, 그 뒤로 겹친 종이 두 장 */
+.paper{position:relative;isolation:isolate;background:var(--tb);border-radius:24px;padding:10px 10px 28px}
+.paper.t0{border-top-left-radius:6px}
+.inner{position:relative;background:var(--paper);border-radius:16px;box-shadow:0 1px 2px rgba(48,66,130,.08)}
+.inner::before,.inner::after{content:"";position:absolute;z-index:-1;height:30px;background:var(--paper);border-radius:0 0 14px 14px;box-shadow:0 1px 2px rgba(48,66,130,.10)}
+.inner::before{left:6px;right:8px;bottom:-8px;opacity:.8;transform:rotate(.7deg)}
+.inner::after{left:14px;right:12px;bottom:-15px;opacity:.55;transform:rotate(-.9deg)}
+.paper-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 16px 6px}
+.paper-head h2{margin:0;font:var(--dw) 20px/1.2 var(--display)}
 .paper-head h2 small{font:500 13px var(--body);color:var(--muted);margin-left:6px}
 .ghost{height:38px;padding:0 14px;border-radius:11px;background:var(--accent-soft);color:var(--accent);font-weight:600;font-size:14px;flex:none}
 .ghost:hover{filter:brightness(.97)}
-.rows{list-style:none;margin:0;padding:0 18px}
-.row{display:flex;gap:12px;align-items:flex-start;padding:14px 0;border-top:1px solid var(--line)}
+.rows{list-style:none;margin:0;padding:0 16px}
+.row{display:flex;gap:12px;align-items:flex-start;padding:15px 0;border-top:1px solid var(--line)}
 .row .chk{margin-top:1px}
 .row-main{flex:1;min-width:0;text-align:left;display:block;border-radius:8px}
 .r1{display:flex;align-items:flex-start;gap:8px}
@@ -259,8 +279,8 @@ window.__look={P:P,F:F,cur:look,apply:apply};
 .prog .ticks{display:flex;gap:3px;flex-wrap:wrap}
 .prog .ticks i{width:10px;height:10px;border-radius:3px;border:1.5px solid #B9C2D8}
 .prog .ticks i.on{background:var(--ok);border-color:var(--ok)}
-.none-yet{padding:22px 18px 26px;color:var(--muted);border-top:1px solid var(--line);margin:0 18px;padding-left:0}
-.arch{border-top:1px solid var(--line);margin:0 18px;padding:6px 0 12px}
+.none-yet{padding:22px 0 26px;color:var(--muted);border-top:1px solid var(--line);margin:0 16px}
+.arch{border-top:1px solid var(--line);padding:6px 16px 12px}
 .arch-btn{display:flex;align-items:center;gap:6px;height:40px;color:var(--muted);font-size:14px;font-weight:500}
 .arch-btn svg{transition:transform .15s}
 .arch-btn[aria-expanded="true"] svg{transform:rotate(90deg)}
@@ -271,14 +291,15 @@ window.__look={P:P,F:F,cur:look,apply:apply};
 </style>
 <section class="docs" aria-label="서류 검토">
   <div class="tabs" role="tablist" id="tabs"></div>
-  <div class="paper">
-    <div class="band" id="band"></div>
-    <div class="paper-head">
-      <h2 id="paperTitle"></h2>
-      <button type="button" class="ghost" data-act="new">새 서류</button>
+  <div class="paper" id="paper">
+    <div class="inner">
+      <div class="paper-head">
+        <h2 id="paperTitle"></h2>
+        <button type="button" class="ghost" data-act="new">새 서류</button>
+      </div>
+      <ul class="rows" id="rows"></ul>
+      <div class="arch" id="arch"></div>
     </div>
-    <ul class="rows" id="rows"></ul>
-    <div class="arch" id="arch"></div>
   </div>
 </section>
 
@@ -288,14 +309,14 @@ window.__look={P:P,F:F,cur:look,apply:apply};
 
 <style>
 .scrim{position:fixed;inset:0;background:rgba(20,26,46,.42);z-index:20;display:flex;align-items:flex-end;justify-content:center}
-.sheet{width:100%;max-width:560px;max-height:92%;background:var(--paper);border-radius:22px 22px 0 0;display:flex;flex-direction:column;overflow:hidden;animation:up .22s ease-out}
+.sheet{width:100%;max-width:560px;max-height:92%;background:var(--paper);border-radius:26px 26px 0 0;display:flex;flex-direction:column;overflow:hidden;animation:up .22s ease-out}
 @keyframes up{from{transform:translateY(24px);opacity:.6}to{transform:none;opacity:1}}
-@media (min-width:700px){.scrim{align-items:center;padding:24px}.sheet{border-radius:22px;max-height:88%}}
-.sheet .band{height:auto;flex:none;display:flex;align-items:center;justify-content:space-between;padding:10px 10px 10px 18px;font-weight:700;font-size:14px}
+@media (min-width:700px){.scrim{align-items:center;padding:24px}.sheet{border-radius:26px;max-height:88%}}
+.sheet .band{height:auto;flex:none;display:flex;align-items:center;justify-content:space-between;padding:12px 12px 12px 20px;font-weight:700;font-size:14px}
 .sheet .band button{width:36px;height:36px;border-radius:10px;display:grid;place-items:center}
 .sheet .band button:hover{background:rgba(255,255,255,.35)}
 .sheet-body{overflow-y:auto;padding:16px 18px 22px;display:flex;flex-direction:column;gap:16px;overscroll-behavior:contain}
-.f-title{width:100%;border:0;border-bottom:1px solid var(--line);background:none;padding:4px 0 10px;font-size:20px;font-weight:700;line-height:1.3;border-radius:0}
+.f-title{width:100%;border:0;border-bottom:1px solid var(--line);background:none;padding:4px 0 10px;font:var(--dw) 22px/1.35 var(--display);border-radius:0}
 .f-title::placeholder{color:var(--muted);font-weight:500}
 .f-title:focus{outline:none;border-bottom-color:var(--accent)}
 .seg{display:flex;gap:6px}
@@ -347,6 +368,14 @@ window.__look={P:P,F:F,cur:look,apply:apply};
 .txw{flex:1;min-width:0;display:flex;flex-direction:column;margin:0 -6px}
 .edby{padding:1px 6px 0;font-size:12px;color:var(--muted)}
 .del{color:var(--s-return-ink);font-size:14px;font-weight:600;height:42px;padding:0 6px}
+/* 메모는 붙임쪽지: 글은 반듯하게 두고 종이만 살짝 기울인다 */
+.sec.stick{position:relative;z-index:0;padding:12px 14px 10px}
+.sec.stick::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--stick);border-radius:4px 4px 16px 4px;box-shadow:0 1px 2px rgba(120,95,0,.12),0 6px 14px rgba(120,95,0,.08);transform:rotate(-.6deg)}
+.sec.stick h4{color:var(--stick-ink)}
+.sec.stick .addit textarea{background:color-mix(in srgb,var(--paper) 72%,transparent);border-color:color-mix(in srgb,var(--stick-ink) 20%,transparent)}
+.sec.stick .it textarea.tx:hover,.sec.stick .it textarea.tx:focus{background:color-mix(in srgb,var(--paper) 62%,transparent)}
+/* 제목은 낱말 단위로 줄바꿈 */
+.r1 .ti,.f-title,.ev-doc .t,.it .tx,.paper-head h2,.arch li .t{word-break:keep-all;overflow-wrap:anywhere}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:30;background:var(--ink);color:var(--paper);border-radius:14px;padding:10px 10px 10px 16px;display:flex;align-items:center;gap:12px;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.2);max-width:calc(100% - 32px)}
 .toast button{flex:none;height:32px;padding:0 12px;border-radius:9px;background:rgba(255,255,255,.16);color:inherit;font-weight:700;font-size:13px}
 </style>
@@ -356,7 +385,7 @@ window.__look={P:P,F:F,cur:look,apply:apply};
 .dock-top{display:flex;align-items:center;justify-content:space-between}
 .dock-top strong{font:var(--dw) 17px/1.2 var(--display)}
 .dock-row{display:flex;align-items:center;gap:8px;min-width:0}
-.dock-lab{flex:none;width:30px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.dock-lab{flex:none;width:52px;font-size:12.5px;font-weight:600;color:var(--muted)}
 .opts{display:flex;gap:8px;overflow-x:auto;padding:3px;scrollbar-width:none;min-width:0}
 .opts::-webkit-scrollbar{display:none}
 .sw,.fo{flex:none;display:flex;align-items:center;gap:7px;height:40px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);font-size:13.5px;font-weight:600;white-space:nowrap}
@@ -364,8 +393,8 @@ window.__look={P:P,F:F,cur:look,apply:apply};
 .sw i{width:26px;height:26px;border-radius:50%;flex:none}
 .sw[aria-pressed="true"],.fo[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
 .dock-row input{flex:1 1 auto;min-width:0;max-width:260px;height:40px;border:1.5px solid var(--line);border-radius:999px;background:var(--bg);padding:0 14px;margin-left:3px}
-body.docked .app{padding-bottom:310px}
-body.docked .toast{bottom:296px}
+body.docked .app{padding-bottom:346px}
+body.docked .toast{bottom:338px}
 .tkh .who{margin-top:0}
 .person h4 .who{font-size:14px;padding:3px 9px;margin-top:0}
 </style>
@@ -395,7 +424,6 @@ body.docked .toast{bottom:296px}
 .due.soon{color:var(--s-again-ink);background:var(--s-again)}
 .due.late{color:var(--s-return-ink);background:var(--s-return)}
 .sheet .band .mark{margin-left:auto;margin-right:4px;width:auto;padding:0 10px;font-size:13px;font-weight:600}
-@media (max-width:479px){.top .ghost{padding:0 7px}.top .btns{gap:5px}}
 .sheet.tkbox{height:74%}
 @media (min-width:700px){.sheet.tkbox{height:min(620px,78vh)}}
 .tkbox .sheet-body{gap:8px;flex:1}
@@ -423,6 +451,12 @@ body.docked .toast{bottom:296px}
 .sr .snip{margin-top:2px;overflow-wrap:anywhere}
 .sr .snip b{font-weight:700}
 mark{background:var(--s-again);color:var(--s-again-ink);border-radius:3px;padding:0 1px}
+.mn{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.mn button{display:flex;align-items:center;gap:14px;width:100%;min-height:60px;padding:8px 10px;border-radius:14px;text-align:left}
+.mn button:hover{background:var(--bg)}
+.mn svg{flex:none;width:24px;height:24px;color:var(--accent)}
+.mn b{display:block;font-weight:600;font-size:15.5px}
+.mn small{display:block;color:var(--muted);font-size:13px}
 .nts{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
 .nt{display:flex;gap:10px;padding:11px 12px;border-radius:12px;text-align:left;width:100%}
 .nt:hover{background:var(--bg)}
@@ -441,6 +475,6 @@ mark{background:var(--s-again);color:var(--s-again-ink);border-radius:3px;paddin
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script type="module" src="app.js?v=12"></script>
+<script type="module" src="app.js?v=13"></script>
 </body>
 </html>

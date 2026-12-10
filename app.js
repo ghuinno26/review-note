@@ -32,7 +32,7 @@ function lsSet(k,v){try{if(v==null)localStorage.removeItem(k);else localStorage.
 
 const TODAY = ymd(new Date());
 const S = {docs:[],events:[],log:[],talk:[],people:{}};
-const ui = {room:"",tab:"exp",sel:TODAY,month:TODAY.slice(0,7),arch:false,doneEv:false,open:null,isNew:false,confirmDel:false,leaveAsk:false,people:false,feed:false,search:false,talk:false,q:"",hinted:false,
+const ui = {room:"",tab:"exp",sel:TODAY,month:TODAY.slice(0,7),arch:false,doneEv:false,open:null,isNew:false,confirmDel:false,leaveAsk:false,people:false,feed:false,search:false,talk:false,menu:false,calOpen:lsGet(KEY+"-calopen")==="1",q:"",hinted:false,
   name:lsGet(KEY+"-name")||"",nameSkip:lsGet(KEY+"-name-skip")==="1"};
 const tb = lsGet(KEY+"-tab"); if(tb&&TYPES.some(t=>t.k===tb))ui.tab=tb;
 
@@ -145,6 +145,9 @@ function dueChip(d){return d.due?'<span class="due '+dueState(d)+'">'+esc(dueTex
 function calHint(d){return d.due?"마감일에 보여요":"처리일자에 보여요"}
 
 /* ---------- 달력 ---------- */
+/* 휴대폰 너비에서는 고른 날이 든 한 주만 보여 준다. '달력 펼치기'를 누르면 한 달 (기기마다 기억) */
+const NARROW=window.matchMedia("(max-width:939px)");
+function weekMode(){return !ui.calOpen&&NARROW.matches}
 function renderCal(){
   const y=+ui.month.slice(0,4),m=+ui.month.slice(5,7);
   $("calTitle").textContent=m+"월";$("calYear").textContent=y;
@@ -152,13 +155,19 @@ function renderCal(){
   S.events.forEach(e=>{if(!e.done&&e.date){(marks[e.date]=marks[e.date]||{ev:0,docs:[]}).ev++}});
   S.docs.forEach(d=>{const cd=calDate(d);if(!d.done&&d.cal&&cd){const k=(marks[cd]=marks[cd]||{ev:0,docs:[]});if(k.docs.indexOf(d.type)<0)k.docs.push(d.type)}});
   const last=new Date(y,m,0),weeks=Math.ceil((first.getDay()+last.getDate())/7);let h="";
+  const at=s=>{const n=Math.round((parse(s)-start)/864e5);return n>=0&&n<weeks*7?Math.floor(n/7):-1};
+  const wkRow=at(ui.sel)>=0?at(ui.sel):at(TODAY)>=0?at(TODAY):0;
   for(let i=0;i<weeks*7;i++){
     const d=new Date(start.getFullYear(),start.getMonth(),start.getDate()+i),k=ymd(d),mk=marks[k];let dots="";
     if(mk){if(mk.ev)dots+="<i></i>";mk.docs.slice(0,3).forEach(t=>{dots+='<i class="d '+t+'"></i>'})}
-    const cls="day"+(d.getMonth()!==m-1?" out":"")+(d.getDay()===0?" sun":d.getDay()===6?" sat":"")+(k===TODAY?" today":"")+(k===ui.sel?" sel":"");
+    const cls="day"+(d.getMonth()!==m-1?" out":"")+(d.getDay()===0?" sun":d.getDay()===6?" sat":"")+(k===TODAY?" today":"")+(k===ui.sel?" sel":"")+(Math.floor(i/7)!==wkRow?" wk-off":"");
     h+='<button type="button" class="'+cls+'" data-act="pick" data-d="'+k+'" aria-label="'+longDate(k)+(mk?", 기록 있음":"")+'"'+(k===ui.sel?' aria-current="date"':"")+'><span class="n">'+d.getDate()+'</span><span class="marks">'+dots+"</span></button>";
   }
   $("calGrid").innerHTML=h;
+  const wk=weekMode();
+  $("cal").classList.toggle("wk",!ui.calOpen);
+  $("wkTog").setAttribute("aria-expanded",ui.calOpen);$("wkTogT").textContent=ui.calOpen?"달력 접기":"달력 펼치기";
+  $("calPrev").setAttribute("aria-label",wk?"이전 주":"이전 달");$("calNext").setAttribute("aria-label",wk?"다음 주":"다음 달");
 }
 function renderDay(){
   $("dayTitle").textContent=longDate(ui.sel)+(ui.sel===TODAY?" · 오늘":"");
@@ -181,7 +190,7 @@ function renderTabs(){
     const c=S.docs.filter(d=>d.type===t.k&&!d.done).length;
     h+='<button type="button" role="tab" class="tab '+t.k+'" data-act="tab" data-k="'+t.k+'" aria-selected="'+(ui.tab===t.k)+'">'+t.name+(c?'<span class="c">'+c+"</span>":"")+"</button>";
   });
-  $("tabs").innerHTML=h;$("band").className="band "+ui.tab;
+  $("tabs").innerHTML=h;$("paper").className="paper "+ui.tab+(ui.tab===TYPES[0].k?" t0":"");
 }
 function progress(d){
   if(!d.items.length)return "";
@@ -214,7 +223,7 @@ function renderList(){
 function typingInSheet(){const a=document.activeElement;return !!(a&&$("sheet").contains(a)&&(a.tagName==="INPUT"||a.tagName==="TEXTAREA"))}
 function renderSheet(){
   const d=docOf(ui.open);
-  if(!d){if(ui.open&&!loaded("docs"))return;ui.open=null;sheetFor=null;$("scrim").hidden=true;document.documentElement.style.overflow=ui.people||ui.feed||ui.search||ui.talk?"hidden":"";return}
+  if(!d){if(ui.open&&!loaded("docs"))return;ui.open=null;sheetFor=null;$("scrim").hidden=true;document.documentElement.style.overflow=panelOn()?"hidden":"";return}
   const same=sheetFor===d.id,keep={},body0=$("sheet").querySelector(".sheet-body"),top0=same&&body0?body0.scrollTop:0;
   if(same)ADDS.forEach(k=>{const n=$("add-"+k);if(n)keep[k]=n.value});
   sheetFor=d.id;
@@ -239,7 +248,7 @@ function renderSheet(){
     h+='</ul><form class="addit" data-sec="'+s.k+'" autocomplete="off"><textarea rows="1" id="add-'+s.k+'" placeholder="'+(s.k==="first"?"틀린 부분 적기":"다시 확인할 부분 적기")+'" aria-label="'+s.name+' 항목 적기" maxlength="500"></textarea><button class="btn" type="submit">추가</button></form></div>';
   });
   const notes=d.notes||[];
-  h+='<div class="sec"><h4>메모'+(notes.length?"<small>"+notes.length+"</small>":"")+'</h4><ul class="items">';
+  h+='<div class="sec stick"><h4>메모'+(notes.length?"<small>"+notes.length+"</small>":"")+'</h4><ul class="items">';
   if(d.memo)h+='<li class="it"><span class="txw"><textarea class="tx" rows="1" data-f="memo" aria-label="메모 고치기" maxlength="1000">'+esc(d.memo)+'</textarea></span><button type="button" class="x" data-act="memodel" aria-label="메모 삭제">'+XICON+"</button></li>";
   notes.forEach(n=>{h+='<li class="it"><span class="txw"><textarea class="tx" rows="1" data-note="'+n.id+'" aria-label="메모 고치기" maxlength="1000">'+esc(n.text)+"</textarea>"+edby(n)+"</span>"+(n.by?whoChip(n.by):"")+(n.at?'<span class="when">'+shortDate(n.at)+"</span>":"")+'<button type="button" class="x" data-act="notedel" data-id="'+n.id+'" aria-label="'+esc(n.text)+' 삭제">'+XICON+"</button></li>"});
   h+='</ul><form class="addit" data-sec="note" autocomplete="off"><textarea rows="1" id="add-note" placeholder="메모 적기" aria-label="메모 적기" maxlength="1000"></textarea><button class="btn" type="submit">추가</button></form></div>'+
@@ -536,23 +545,38 @@ function talkShell(){
 }
 function talkBottom(){const l=$("tkList");if(l)l.scrollTop=l.scrollHeight}
 
+/* ---------- 메뉴 (꾸미기 · 주소 복사 · 내보내기) ---------- */
+const MSVG=d=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+"</svg>";
+const MI={look:MSVG('<path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-1 2-2 0-1.5 1-2 2.5-2H18a3 3 0 0 0 3-3c0-4.4-4-9-9-9z"/><circle cx="7.5" cy="11.5" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="15" cy="8" r="1"/>'),
+  share:MSVG('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'),
+  down:MSVG('<path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 19.5h14"/>')};
+function menuHtml(){
+  const it=(act,ic,t,s)=>'<li><button type="button" data-act="'+act+'">'+ic+"<span><b>"+t+"</b><small>"+s+"</small></span></button></li>";
+  return '<div class="band neutral"><span>메뉴</span><button type="button" data-act="pclose" aria-label="닫기">'+XICON+'</button></div><div class="sheet-body"><ul class="mn">'+
+    it("look",MI.look,"꾸미기","색과 글꼴, 내 이름과 이름 색을 바꿔요")+
+    it("share",MI.share,"주소 복사","팀원에게 보낼 사이트 주소를 복사해요")+
+    it("export",MI.down,"엑셀로 내보내기","모든 서류와 일정을 xlsx 파일로 받아요")+
+    it("exportcsv",MI.down,"CSV로 내보내기","모든 서류를 CSV 파일로 받아요")+"</ul></div>";
+}
+function panelOn(){return ui.people||ui.feed||ui.search||ui.talk||ui.menu}
+
 let panelMode="";
 function renderPanel(){
-  const sc=$("pscrim"),mode=ui.search?"search":ui.talk?"talk":ui.feed?"feed":ui.people?"people":"";
-  sc.classList.toggle("attop",mode==="search"||mode==="talk");$("psheet").classList.toggle("tkbox",mode==="talk");
+  const sc=$("pscrim"),mode=ui.menu?"menu":ui.search?"search":ui.talk?"talk":ui.feed?"feed":ui.people?"people":"";
+  sc.classList.toggle("attop",mode==="search"||mode==="talk"||mode==="menu");$("psheet").classList.toggle("tkbox",mode==="talk");
   if(!mode){panelMode="";sc.hidden=true;if(!ui.open)document.documentElement.style.overflow="";return}
   if(mode==="search"&&panelMode==="search"&&$("srRes")){$("srRes").innerHTML=searchHtml();return}   /* 입력칸은 그대로 두고 결과만 바꾼다 */
   if(mode==="talk"&&panelMode==="talk"&&$("tkList")){const l=$("tkList"),near=l.scrollHeight-l.scrollTop-l.clientHeight<60;l.innerHTML=talkHtml();if(near)talkBottom();return}
   const b0=$("psheet").querySelector(".sheet-body"),top0=panelMode===mode&&b0?b0.scrollTop:0;
   panelMode=mode;
-  $("psheet").innerHTML=mode==="search"?searchShell():mode==="talk"?talkShell():mode==="feed"?feedHtml():peopleHtml();
-  $("psheet").setAttribute("aria-label",mode==="search"?"검색":mode==="talk"?"팀 대화":mode==="feed"?"알림":"사람별 진행 업무");
+  $("psheet").innerHTML=mode==="menu"?menuHtml():mode==="search"?searchShell():mode==="talk"?talkShell():mode==="feed"?feedHtml():peopleHtml();
+  $("psheet").setAttribute("aria-label",mode==="menu"?"메뉴":mode==="search"?"검색":mode==="talk"?"팀 대화":mode==="feed"?"알림":"사람별 진행 업무");
   sc.hidden=false;document.documentElement.style.overflow="hidden";
   const b1=$("psheet").querySelector(".sheet-body");if(b1&&top0)b1.scrollTop=top0;
   if(mode==="talk")talkBottom();
 }
-function closePanel(){if(ui.feed)markSeen();ui.feed=false;ui.people=false;ui.search=false;ui.talk=false;renderPanel()}
-function nameHint(){if(ui.name||ui.hinted)return;ui.hinted=true;toast("이름을 저장하면 누가 등록했는지 표시돼요. 꾸미기에서 정할 수 있어요.")}
+function closePanel(){if(ui.feed)markSeen();ui.feed=false;ui.people=false;ui.search=false;ui.talk=false;ui.menu=false;renderPanel()}
+function nameHint(){if(ui.name||ui.hinted)return;ui.hinted=true;toast("이름을 저장하면 누가 등록했는지 표시돼요. 메뉴의 꾸미기에서 정할 수 있어요.")}
 
 function renderAll(fromRemote){
   renderCal();renderDay();renderTabs();renderList();renderPanel();
@@ -625,13 +649,13 @@ function enter(code){
   ui.room=code;ui.open=null;ui.leaveAsk=false;
   if(location.hash)history.replaceState(null,"",location.pathname+location.search);
   $("gate").hidden=true;$("main").hidden=false;$("note").hidden=false;$("topBtns").hidden=false;$("leaveBtn").textContent="이 기기에서 나가기";
-  document.querySelectorAll(".top .ghost,#sync").forEach(e=>{e.hidden=false});
+  document.querySelectorAll(".top .ib,#sync").forEach(e=>{e.hidden=false});
   renderName();connect();renderAll();tabIntoView();moveOld();
 }
 function showGate(){
-  unsub.forEach(f=>f());unsub=[];ui.room="";S.docs=[];S.events=[];S.log=[];ui.people=false;ui.feed=false;ui.search=false;ui.talk=false;S.talk=[];ui.q="";panelMode="";$("pscrim").hidden=true;renderBell();
+  unsub.forEach(f=>f());unsub=[];ui.room="";S.docs=[];S.events=[];S.log=[];ui.people=false;ui.feed=false;ui.search=false;ui.talk=false;ui.menu=false;S.talk=[];ui.q="";panelMode="";$("pscrim").hidden=true;renderBell();
   $("topBtns").hidden=true;$("gate").hidden=false;$("main").hidden=true;$("note").hidden=true;$("nameBar").hidden=true;$("failBar").hidden=true;
-  document.querySelectorAll(".top .ghost,#sync").forEach(e=>{e.hidden=true});
+  document.querySelectorAll(".top .ib,#sync").forEach(e=>{e.hidden=true});
   $("dock").hidden=true;document.body.classList.remove("docked");
   passCode="";$("passInput").value="";$("passInput").type="password";$("passShow").checked=false;gateState(false,"",false);
   $("gateOld").hidden=!OLD.filter(c=>!csv(KEY+"-moved").includes(c)).length;
@@ -652,7 +676,9 @@ document.addEventListener("click",e=>{
   switch(act){
     case "startteam":startTeam();break;
     case "retrypass":passCode="";gateState(false,"",false);$("passInput").value="";$("passInput").focus();break;
-    case "share":copyLink();break;
+    case "share":copyLink();if(ui.menu)closePanel();break;
+    case "menu":ui.feed=false;ui.people=false;ui.search=false;ui.talk=false;ui.menu=true;renderPanel();break;
+    case "calopen":ui.calOpen=!ui.calOpen;lsSet(KEY+"-calopen",ui.calOpen?"1":null);if(!ui.calOpen)ui.month=ui.sel.slice(0,7);renderCal();break;
     case "search":ui.feed=false;ui.people=false;ui.search=true;renderPanel();x=$("srInput");if(x){x.focus();x.select()}break;
     case "talk":ui.feed=false;ui.people=false;ui.search=false;ui.talk=true;renderPanel();break;
     case "tkdel":if(S.talk.some(m=>m.id===id&&m.dev===DEV))deleteDoc(doc(db,"rooms",ui.room,"talk",id)).catch(werr);break;
@@ -671,7 +697,9 @@ document.addEventListener("click",e=>{
       if(!ui.leaveAsk){ui.leaveAsk=true;b.textContent="한 번 더 누르면 나가요. 다시 들어올 때 팀 암호가 필요해요";break}
       lsSet(TEAM,null);showGate();break;
     case "skipname":ui.nameSkip=true;lsSet(KEY+"-name-skip","1");renderName();break;
-    case "prev":case "next":x=parse(ui.month+"-01");x.setMonth(x.getMonth()+(act==="next"?1:-1));ui.month=ymd(x).slice(0,7);renderCal();break;
+    case "prev":case "next":
+      if(weekMode()){x=parse(ui.sel);x.setDate(x.getDate()+(act==="next"?7:-7));ui.sel=ymd(x);ui.month=ui.sel.slice(0,7);ui.doneEv=false;renderCal();renderDay();break}
+      x=parse(ui.month+"-01");x.setMonth(x.getMonth()+(act==="next"?1:-1));ui.month=ymd(x).slice(0,7);renderCal();break;
     case "today":ui.month=TODAY.slice(0,7);ui.sel=TODAY;ui.doneEv=false;renderCal();renderDay();break;
     case "pick":ui.sel=b.dataset.d;ui.month=ui.sel.slice(0,7);ui.doneEv=false;renderCal();renderDay();break;
     case "evdone":ev=S.events.find(v=>v.id===id);if(ev){ev.done=true;patch("events",id,{done:true});logEv("evdone",ev);renderCal();renderDay();toast("일정을 완료로 표시했어요.",()=>{patch("events",id,{done:false})})}break;
@@ -698,9 +726,9 @@ document.addEventListener("click",e=>{
     case "del":ui.confirmDel=true;renderSheet();break;
     case "delno":ui.confirmDel=false;renderSheet();break;
     case "delyes":d=docOf(ui.open);if(d){S.docs=S.docs.filter(v=>v!==d);remove("docs",d.id);logDoc("del",d);ui.open=null;renderAll();toast("서류를 삭제했어요.",()=>{create("docs",d)})}break;
-    case "export":exportXlsx();break;
-    case "exportcsv":exportCsv();break;
-    case "look":x=$("dock");x.hidden=!x.hidden;document.body.classList.toggle("docked",!x.hidden);$("lookBtn").setAttribute("aria-expanded",!x.hidden);break;
+    case "export":exportXlsx();if(ui.menu)closePanel();break;
+    case "exportcsv":exportCsv();if(ui.menu)closePanel();break;
+    case "look":if(ui.menu)closePanel();x=$("dock");x.hidden=!x.hidden;document.body.classList.toggle("docked",!x.hidden);break;
     case "pal":LOOK.cur.pal=b.dataset.k;setLook();break;
     case "mycol":if(!ui.name){toast("이름을 먼저 저장해 주세요. 바로 위 칸에 적으면 돼요.");x=$("nameInput2");if(x)x.focus();break}
       lsSet(KEY+"-mycol",b.dataset.k);saveColor(b.dataset.k);renderDock();renderAll();toast("'"+ui.name+"' 이름 색을 "+PCOL[b.dataset.k][0]+ro(PCOL[b.dataset.k][0])+" 바꿨어요.");break;
@@ -748,11 +776,12 @@ document.addEventListener("submit",e=>{
 });
 document.addEventListener("keydown",e=>{
   if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)&&!e.isComposing){const f=e.target.closest&&e.target.closest(".addit,#talkForm");if(f){e.preventDefault();f.requestSubmit()}return}
-  if(e.key!=="Escape")return;if(ui.open)closeDoc();else if(ui.people||ui.feed||ui.search||ui.talk)closePanel()});
+  if(e.key!=="Escape")return;if(ui.open)closeDoc();else if(panelOn())closePanel()});
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")flushAll()});
 window.addEventListener("pagehide",flushAll);
 window.addEventListener("resize",()=>{if(ui.open)fitAll()});
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{if(ui.open)fitAll()});
+NARROW.addEventListener("change",()=>{if(ui.room)renderCal()});
 window.addEventListener("online",setSync);window.addEventListener("offline",setSync);
 $("passShow").addEventListener("change",e=>{$("passInput").type=e.target.checked?"text":"password"});
 
