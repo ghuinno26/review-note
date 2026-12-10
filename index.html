@@ -376,6 +376,7 @@ body.docked .toast{bottom:296px}
     <div class="dock-row"><span class="dock-lab" id="fontLab">글꼴</span><div class="opts" id="fontOpts" role="group" aria-labelledby="fontLab"></div></div>
     <form class="dock-row" id="nameForm2" autocomplete="off"><label class="dock-lab" for="nameInput2">이름</label><input id="nameInput2" type="text" maxlength="12" placeholder="항목에 표시할 이름"><button class="fo" type="submit">저장</button></form>
     <div class="dock-row"><span class="dock-lab" id="mycolLab">이름 색</span><div class="opts" id="mycolOpts" role="group" aria-labelledby="mycolLab"></div></div>
+    <div class="dock-row"><span class="dock-lab" id="expLab">내보내기</span><div class="opts" role="group" aria-labelledby="expLab"><button type="button" class="fo" data-act="export">엑셀 (xlsx)</button><button type="button" class="fo" data-act="exportcsv">CSV</button></div></div>
   </div>
 </div>
 <style>
@@ -440,6 +441,6 @@ mark{background:var(--s-again);color:var(--s-again-ink);border-radius:3px;paddin
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script type="module" src="app.js?v=11"></script>
+<script type="module" src="app.js?v=12"></script>
 </body>
 </html>

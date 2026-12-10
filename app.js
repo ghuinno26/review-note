@@ -282,6 +282,110 @@ function toast(msg,undo){
   t.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{t.hidden=true;undoFn=null},5000);
 }
 
+/* ---------- 기록 내보내기: 모든 서류 탭(+일정)을 엑셀(xlsx) 또는 CSV로 ---------- */
+/* 한 줄 = 검토 항목·메모 1건. 아무것도 적지 않은 서류도 1줄로 넣어 전체 서류 수를 셀 수 있게 한다. */
+const EXP_HEAD=["서류 종류","서류 제목","부서","프로그램","처리일","마감일","상태","완료 보관","구분","내용","작성자","수정 확인"];
+const EV_HEAD=["날짜","일정","완료","작성자"];
+function exportRows(list){
+  const rows=[];
+  list.slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.title).localeCompare(String(b.title))).forEach(d=>{
+    const base=[typeName(d.type),d.title,d.dept,d.program,d.date,d.due,STATUS[d.status]||"",d.done?"예":"아니오"];
+    const lines=d.items.map(i=>[i.sec==="again"?"재접수 확인":"1차 검토",i.text,i.by||"",i.ok?"예":"아니오"])
+      .concat(d.memo?[["메모",d.memo,"",""]]:[])
+      .concat(d.notes.map(n=>["메모",n.text,n.by||"",""]));
+    if(!lines.length)rows.push(base.concat(["","","",""]));
+    lines.forEach(l=>rows.push(base.concat(l)));
+  });
+  return rows;
+}
+function eventRows(){return S.events.slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))).map(e=>[e.date,e.title,e.done?"예":"아니오",e.by||""])}
+function saveBlob(blob,name){
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;
+  document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
+}
+function csvCell(v){let s=String(v==null?"":v).replace(/\r?\n/g," ");if(/^([=+@\t]|-[\d=+(])/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}
+function exportCsv(){
+  if(!S.docs.length){toast("내보낼 서류가 아직 없어요.");return}
+  const rows=[EXP_HEAD].concat(exportRows(S.docs));
+  const text=String.fromCharCode(0xFEFF)+rows.map(r=>r.map(csvCell).join(",")).join("\r\n");
+  saveBlob(new Blob([text],{type:"text/csv;charset=utf-8"}),"검토노트_전체_"+TODAY+".csv");
+  toast("서류 "+S.docs.length+"건을 CSV로 내려받았어요.");
+}
+function exportXlsx(){
+  if(!S.docs.length&&!S.events.length){toast("내보낼 기록이 아직 없어요.");return}
+  const sheets=[{name:"전체",rows:[EXP_HEAD].concat(exportRows(S.docs))}];
+  TYPES.forEach(t=>sheets.push({name:t.name,rows:[EXP_HEAD].concat(exportRows(S.docs.filter(d=>d.type===t.k)))}));
+  sheets.push({name:"일정",rows:[EV_HEAD].concat(eventRows())});
+  saveBlob(xlsxBlob(sheets),"검토노트_전체_"+TODAY+".xlsx");
+  toast("서류 "+S.docs.length+"건, 일정 "+S.events.length+"건을 엑셀로 내려받았어요.");
+}
+
+/* 작은 xlsx 만들기: 외부 라이브러리 없이, 압축 없는 zip에 시트 XML을 담는다 */
+const CRC_T=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?(0xEDB88320^(c>>>1)):(c>>>1);t[n]=c>>>0}return t})();
+function crc32(b){let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=CRC_T[(c^b[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0}
+function zipBlob(files,type){
+  const enc=new TextEncoder(),parts=[],cen=[];let off=0;
+  files.forEach(f=>{
+    const nm=enc.encode(f.name),data=enc.encode(f.text),crc=crc32(data),sz=data.length;
+    const h=new DataView(new ArrayBuffer(30));
+    h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(8,0,true);
+    h.setUint16(10,0,true);h.setUint16(12,0x21,true);h.setUint32(14,crc,true);h.setUint32(18,sz,true);h.setUint32(22,sz,true);
+    h.setUint16(26,nm.length,true);h.setUint16(28,0,true);
+    parts.push(new Uint8Array(h.buffer),nm,data);
+    const c=new DataView(new ArrayBuffer(46));
+    c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(10,0,true);
+    c.setUint16(12,0,true);c.setUint16(14,0x21,true);c.setUint32(16,crc,true);c.setUint32(20,sz,true);c.setUint32(24,sz,true);
+    c.setUint16(28,nm.length,true);c.setUint16(30,0,true);c.setUint16(32,0,true);c.setUint16(34,0,true);c.setUint16(36,0,true);
+    c.setUint32(38,0,true);c.setUint32(42,off,true);
+    cen.push(new Uint8Array(c.buffer),nm);
+    off+=30+nm.length+sz;
+  });
+  const cenSize=cen.reduce((s,p)=>s+p.length,0),e=new DataView(new ArrayBuffer(22));
+  e.setUint32(0,0x06054b50,true);e.setUint16(4,0,true);e.setUint16(6,0,true);e.setUint16(8,files.length,true);
+  e.setUint16(10,files.length,true);e.setUint32(12,cenSize,true);e.setUint32(16,off,true);e.setUint16(20,0,true);
+  return new Blob(parts.concat(cen,[new Uint8Array(e.buffer)]),{type:type});
+}
+function xmlEsc(v){return String(v==null?"":v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+function colName(i){let s="";i++;while(i>0){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26)}return s}
+function textWidth(v){let n=0;for(const ch of String(v==null?"":v))n+=ch.charCodeAt(0)>255?2:1;return n}
+function sheetXml(rows){
+  const cols=rows[0].length,sample=rows.slice(0,400);
+  let x='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'+
+    '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>';
+  for(let c=0;c<cols;c++){let w=8;sample.forEach(r=>{w=Math.max(w,textWidth(r[c])+2)});x+='<col min="'+(c+1)+'" max="'+(c+1)+'" width="'+Math.min(w,60)+'" customWidth="1"/>'}
+  x+='</cols><sheetData>';
+  rows.forEach((r,ri)=>{
+    x+='<row r="'+(ri+1)+'">';
+    r.forEach((v,ci)=>{const s=String(v==null?"":v);if(s==="")return;
+      x+='<c r="'+colName(ci)+(ri+1)+'" t="inlineStr"'+(ri===0?' s="1"':"")+'><is><t xml:space="preserve">'+xmlEsc(s)+"</t></is></c>"});
+    x+="</row>";
+  });
+  return x+"</sheetData></worksheet>";
+}
+function xlsxBlob(sheets){
+  const NS="http://schemas.openxmlformats.org",H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  const files=[];
+  files.push({name:"[Content_Types].xml",text:H+'<Types xmlns="'+NS+'/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'+
+    '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'+
+    '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+
+    sheets.map((s,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join("")+"</Types>"});
+  files.push({name:"_rels/.rels",text:H+'<Relationships xmlns="'+NS+'/package/2006/relationships"><Relationship Id="rId1" Type="'+NS+'/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'});
+  files.push({name:"xl/workbook.xml",text:H+'<workbook xmlns="'+NS+'/spreadsheetml/2006/main" xmlns:r="'+NS+'/officeDocument/2006/relationships"><sheets>'+
+    sheets.map((s,i)=>'<sheet name="'+xmlEsc(s.name.replace(/[\[\]:*?\/\\]/g," ").slice(0,31))+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join("")+"</sheets></workbook>"});
+  files.push({name:"xl/_rels/workbook.xml.rels",text:H+'<Relationships xmlns="'+NS+'/package/2006/relationships">'+
+    sheets.map((s,i)=>'<Relationship Id="rId'+(i+1)+'" Type="'+NS+'/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>').join("")+
+    '<Relationship Id="rId'+(sheets.length+1)+'" Type="'+NS+'/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'});
+  files.push({name:"xl/styles.xml",text:H+'<styleSheet xmlns="'+NS+'/spreadsheetml/2006/main">'+
+    '<fonts count="2"><font><sz val="11"/><name val="맑은 고딕"/><family val="2"/></font><font><b/><sz val="11"/><name val="맑은 고딕"/><family val="2"/></font></fonts>'+
+    '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEFEFEF"/><bgColor indexed="64"/></patternFill></fill></fills>'+
+    '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'+
+    '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'+
+    '<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs>'+
+    '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'});
+  sheets.forEach((s,i)=>files.push({name:"xl/worksheets/sheet"+(i+1)+".xml",text:sheetXml(s.rows)}));
+  return zipBlob(files,"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+}
+
 /* ---------- 꾸미기 ---------- */
 const LOOK=window.__look;
 function renderDock(){
@@ -594,6 +698,8 @@ document.addEventListener("click",e=>{
     case "del":ui.confirmDel=true;renderSheet();break;
     case "delno":ui.confirmDel=false;renderSheet();break;
     case "delyes":d=docOf(ui.open);if(d){S.docs=S.docs.filter(v=>v!==d);remove("docs",d.id);logDoc("del",d);ui.open=null;renderAll();toast("서류를 삭제했어요.",()=>{create("docs",d)})}break;
+    case "export":exportXlsx();break;
+    case "exportcsv":exportCsv();break;
     case "look":x=$("dock");x.hidden=!x.hidden;document.body.classList.toggle("docked",!x.hidden);$("lookBtn").setAttribute("aria-expanded",!x.hidden);break;
     case "pal":LOOK.cur.pal=b.dataset.k;setLook();break;
     case "mycol":if(!ui.name){toast("이름을 먼저 저장해 주세요. 바로 위 칸에 적으면 돼요.");x=$("nameInput2");if(x)x.focus();break}
