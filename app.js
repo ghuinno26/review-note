@@ -147,6 +147,20 @@ function dueText(d){
 function dueChip(d){return d.due?'<span class="due '+dueState(d)+'">'+esc(dueText(d))+"</span>":""}
 function calHint(d){return d.due?"마감일에 보여요":"처리일자에 보여요"}
 
+/* ---------- 공휴일 (대한민국 관공서 공휴일) ----------
+   2026·2027년은 우주항공청 월력요항 기준으로 설·추석·부처님오신날·대체공휴일·선거일까지 넣었다.
+   그 밖의 해는 날짜가 고정된 공휴일만 표시한다. 새 월력요항이 나오면 HOL에 한 해씩 추가한다. */
+const HOL={
+  2026:{"01-01":"신정","02-16":"설날 연휴","02-17":"설날","02-18":"설날 연휴","03-01":"삼일절","03-02":"대체공휴일(삼일절)","05-01":"노동절","05-05":"어린이날","05-24":"부처님오신날","05-25":"대체공휴일(부처님오신날)","06-03":"지방선거일","06-06":"현충일","07-17":"제헌절","08-15":"광복절","08-17":"대체공휴일(광복절)","09-24":"추석 연휴","09-25":"추석","09-26":"추석 연휴","10-03":"개천절","10-05":"대체공휴일(개천절)","10-09":"한글날","12-25":"성탄절"},
+  2027:{"01-01":"신정","02-06":"설날 연휴","02-07":"설날","02-08":"설날 연휴","02-09":"대체공휴일(설날)","03-01":"삼일절","05-01":"노동절","05-03":"대체공휴일(노동절)","05-05":"어린이날","05-13":"부처님오신날","06-06":"현충일","07-17":"제헌절","07-19":"대체공휴일(제헌절)","08-15":"광복절","08-16":"대체공휴일(광복절)","09-14":"추석 연휴","09-15":"추석","09-16":"추석 연휴","10-03":"개천절","10-04":"대체공휴일(개천절)","10-09":"한글날","10-11":"대체공휴일(한글날)","12-25":"성탄절","12-27":"대체공휴일(성탄절)"}
+};
+const HOLFIX={"01-01":"신정","03-01":"삼일절","05-05":"어린이날","06-06":"현충일","08-15":"광복절","10-03":"개천절","10-09":"한글날","12-25":"성탄절"};
+function holiday(k){
+  const y=+k.slice(0,4),md=k.slice(5);
+  if(HOL[y])return HOL[y][md]||"";
+  return HOLFIX[md]||(y>2027&&(md==="05-01"?"노동절":md==="07-17"?"제헌절":""))||"";
+}
+
 /* ---------- 달력 ---------- */
 /* 휴대폰 너비에서는 고른 날이 든 한 주만 보여 준다. '달력 펼치기'를 누르면 한 달 (기기마다 기억) */
 const NARROW=window.matchMedia("(max-width:939px)");
@@ -163,8 +177,9 @@ function renderCal(){
   for(let i=0;i<weeks*7;i++){
     const d=new Date(start.getFullYear(),start.getMonth(),start.getDate()+i),k=ymd(d),mk=marks[k];let dots="";
     if(mk){if(mk.ev)dots+="<i></i>";mk.docs.slice(0,3).forEach(t=>{dots+='<i class="d '+t+'"></i>'})}
-    const cls="day"+(d.getMonth()!==m-1?" out":"")+(d.getDay()===0?" sun":d.getDay()===6?" sat":"")+(k===TODAY?" today":"")+(k===ui.sel?" sel":"")+(Math.floor(i/7)!==wkRow?" wk-off":"");
-    h+='<button type="button" class="'+cls+'" data-act="pick" data-d="'+k+'" aria-label="'+longDate(k)+(mk?", 기록 있음":"")+'"'+(k===ui.sel?' aria-current="date"':"")+'><span class="n">'+d.getDate()+'</span><span class="marks">'+dots+"</span></button>";
+    const hol=holiday(k);
+    const cls="day"+(d.getMonth()!==m-1?" out":"")+(hol||d.getDay()===0?" sun":d.getDay()===6?" sat":"")+(hol?" hol":"")+(k===TODAY?" today":"")+(k===ui.sel?" sel":"")+(Math.floor(i/7)!==wkRow?" wk-off":"");
+    h+='<button type="button" class="'+cls+'" data-act="pick" data-d="'+k+'" aria-label="'+longDate(k)+(hol?", "+hol:"")+(mk?", 기록 있음":"")+'"'+(hol?' title="'+hol+'"':"")+(k===ui.sel?' aria-current="date"':"")+'><span class="n">'+d.getDate()+'</span>'+(hol?'<span class="hn">'+esc(hol.replace(/^대체공휴일.*/,"대체공휴일"))+"</span>":"")+'<span class="marks">'+dots+"</span></button>";
   }
   $("calGrid").innerHTML=h;
   const wk=weekMode();
@@ -173,7 +188,7 @@ function renderCal(){
   $("calPrev").setAttribute("aria-label",wk?"이전 주":"이전 달");$("calNext").setAttribute("aria-label",wk?"다음 주":"다음 달");
 }
 function renderDay(){
-  $("dayTitle").textContent=longDate(ui.sel)+(ui.sel===TODAY?" · 오늘":"");
+  $("dayTitle").textContent=longDate(ui.sel)+(holiday(ui.sel)?" · "+holiday(ui.sel):"")+(ui.sel===TODAY?" · 오늘":"");
   const evs=S.events.filter(e=>e.date===ui.sel).sort((a,b)=>(a.ts||0)-(b.ts||0)),open=evs.filter(e=>!e.done),done=evs.filter(e=>e.done);
   const docs=S.docs.filter(d=>!d.done&&d.cal&&calDate(d)===ui.sel).sort((x,y)=>(x.dueT||"99").localeCompare(y.dueT||"99"));let h="";
   open.forEach(e=>{h+='<li class="ev"><button type="button" class="chk" data-act="evdone" data-id="'+e.id+'" aria-label="'+esc(e.title)+' 완료로 표시">'+CHECK+'</button><span class="txt">'+esc(e.title)+'</span>'+(e.by?whoChip(e.by):"")+'<button type="button" class="x" data-act="evdel" data-id="'+e.id+'" aria-label="'+esc(e.title)+' 삭제">'+XICON+"</button></li>"});

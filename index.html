@@ -160,6 +160,10 @@ window.__look={P:P,F:F,cur:look,apply:apply};
 .day{position:relative;height:44px;display:flex;flex-direction:column;align-items:center;gap:3px;padding-top:4px;border-radius:12px}
 .day .n{width:28px;height:28px;display:grid;place-items:center;border-radius:50%;font-size:14px;font-variant-numeric:tabular-nums}
 .day.sun .n{color:var(--sun)}.day.sat .n{color:var(--sat)}
+/* 공휴일: 날짜는 일요일 색, 이름은 날짜 아래 작게 */
+.day .hn{max-width:100%;padding:0 1px;font-size:9.5px;line-height:1.05;color:var(--sun);white-space:nowrap;overflow:hidden;text-overflow:clip;letter-spacing:-.04em}
+.day.hol{gap:0}
+.day.out .hn{opacity:.45}
 .day.out .n{color:var(--muted);opacity:.45}
 .day.sel .n{box-shadow:inset 0 0 0 2px var(--accent)}
 .day.today .n{background:var(--accent);color:var(--on-accent);font-weight:700}
@@ -172,6 +176,7 @@ window.__look={P:P,F:F,cur:look,apply:apply};
 .legend{display:flex;gap:14px;padding:8px 8px 0;font-size:12px;color:var(--muted)}
 .legend span{display:flex;align-items:center;gap:5px}
 .legend i{width:6px;height:6px;border-radius:50%;background:var(--ink)}
+.legend .lh{color:var(--sun)}
 .legend i.d{border-radius:1.5px;background:var(--t-exp-ink)}
 /* 휴대폰에서는 고른 날이 든 한 주만 보이고, '달력 펼치기'로 한 달을 본다 */
 .wk-tog{display:flex;align-items:center;justify-content:center;gap:4px;width:100%;height:34px;margin-top:2px;color:var(--muted);font-size:13px;font-weight:600;border-radius:10px}
@@ -227,7 +232,7 @@ window.__look={P:P,F:F,cur:look,apply:apply};
   <div class="dow" aria-hidden="true"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
   <div class="grid" id="calGrid"></div>
   <button type="button" class="wk-tog" id="wkTog" data-act="calopen" aria-expanded="false"><span id="wkTogT">달력 펼치기</span><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.5 5.5 3.5 3.5 3.5-3.5"/></svg></button>
-  <div class="legend"><span><i></i>일정</span><span><i class="d"></i>달력에 넣은 서류</span></div>
+  <div class="legend"><span><i></i>일정</span><span><i class="d"></i>달력에 넣은 서류</span><span class="lh">빨간 날짜는 공휴일</span></div>
   <div class="dayp">
     <h3 id="dayTitle"></h3>
     <ul id="dayList"></ul>
@@ -490,6 +495,6 @@ mark{background:var(--s-again);color:var(--s-again-ink);border-radius:3px;paddin
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script type="module" src="app.js?v=17"></script>
+<script type="module" src="app.js?v=18"></script>
 </body>
 </html>
