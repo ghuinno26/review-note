@@ -144,7 +144,9 @@ function dueText(d){
   const st=dueState(d),t=d.dueT?" "+d.dueT:"";
   return st==="soon"?"오늘 마감"+t:st==="late"?"마감 지남 "+shortDate(d.due)+t:"마감 "+shortDate(d.due)+t;
 }
-function dueChip(d){return d.due?'<span class="due '+dueState(d)+'">'+esc(dueText(d))+"</span>":""}
+/* 표처럼 보일 때는 칸 제목이 '마감'이라 짧은 글을 쓴다 */
+function dueShort(d){const st=dueState(d),t=d.dueT?" "+d.dueT:"";return st==="soon"?"오늘"+t:st==="late"?"지남 "+shortDate(d.due)+t:shortDate(d.due)+t}
+function dueChip(d){return d.due?'<span class="due '+dueState(d)+'"><span class="dl">'+esc(dueText(d))+'</span><span class="ds">'+esc(dueShort(d))+"</span></span>":""}
 function calHint(d){return d.due?"마감일에 보여요":"처리일자에 보여요"}
 
 /* ---------- 공휴일 (대한민국 관공서 공휴일) ----------
@@ -214,19 +216,26 @@ function progress(d){
   if(!d.items.length)return "";
   const ok=d.items.filter(i=>i.ok).length;let t="";
   d.items.forEach(i=>{t+='<i'+(i.ok?' class="on"':"")+"></i>"});
-  return '<span class="prog"><span class="ticks" aria-hidden="true">'+t+"</span>수정사항 "+ok+"/"+d.items.length+"</span>";
+  return '<span class="prog"><span class="ticks" aria-hidden="true">'+t+'</span><span class="pl">수정사항 </span>'+ok+"/"+d.items.length+"</span>";
 }
 function renderList(){
   const all=S.docs.filter(d=>d.type===ui.tab);
   const open=all.filter(d=>!d.done).sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.ts||0)-(a.ts||0));
   const done=all.filter(d=>d.done).sort((a,b)=>(b.date||"").localeCompare(a.date||""));
   $("paperTitle").innerHTML=esc(typeName(ui.tab))+"<small>진행 중 "+open.length+"건</small>";
-  let h="";
+  /* 넓은 화면에서는 줄마다 처리일·마감·수정사항·등록·상태를 칸으로 나눠 표처럼 보여 준다 (서류철 폭 기준, CSS @container) */
+  let h=open.length?'<li class="rows-head" aria-hidden="true"><span></span><span class="hg"><span>건명</span><span>처리일</span><span>마감</span><span>수정사항</span><span>등록</span><span class="hs">상태</span></span></li>':"";
+  const nil=c=>'<span class="nil '+c+'">—</span>';
   open.forEach(d=>{
-    const mt=[d.dept,d.program,d.date?shortDate(d.date)+" 처리":"",whoLine(d)].filter(Boolean).join(" · ");
+    const m1=[d.dept,d.program].filter(Boolean).join(" · "),m2=[d.date?shortDate(d.date)+" 처리":"",whoLine(d)].filter(Boolean).join(" · "),ed=edited(d);
     h+='<li class="row"><button type="button" class="chk" data-act="done" data-id="'+d.id+'" aria-label="'+esc(d.title||"제목 없는 서류")+' 완료로 표시">'+CHECK+"</button>"+
       '<button type="button" class="row-main" data-act="open" data-id="'+d.id+'"><span class="r1"><span class="ti'+(d.title?"":" none")+'">'+esc(d.title||"제목 없는 서류")+'</span><span class="st '+d.status+'">'+STATUS[d.status]+"</span></span>"+
-      (mt?'<span class="meta">'+esc(mt)+"</span>":"")+dueChip(d)+progress(d)+"</button></li>";
+      (m1||m2?'<span class="meta">'+(m1?'<span class="m1">'+esc(m1)+"</span>":"")+(m2?'<span class="m2">'+esc(m2)+"</span>":"")+"</span>":"")+
+      (d.date?'<span class="c-date">'+shortDate(d.date)+"</span>":nil("c-date"))+
+      (d.due?dueChip(d):nil("c-due"))+
+      (d.items.length?progress(d):nil("c-prog"))+
+      '<span class="c-who">'+(d.by?whoChip(d.by):'<span class="nil">—</span>')+(ed?"<small>"+esc(ed)+"</small>":"")+"</span>"+
+      "</button></li>";
   });
   $("rows").innerHTML=h||'<li class="none-yet">'+(loaded("docs")?"진행 중인 서류가 없어요. 새 서류를 눌러 첫 건을 적어 보세요.":"불러오는 중…")+"</li>";
   let a="";
