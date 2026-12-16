@@ -445,23 +445,38 @@ function renderName(){
 function saveName(v){ui.name=String(v||"").trim().slice(0,12);lsSet(KEY+"-name",ui.name||null);renderName();
   if(ui.name&&lsGet(KEY+"-mycol")&&!colOf(ui.name))saveColor(lsGet(KEY+"-mycol"));renderDock();if(ui.name)toast("이름을 '"+ui.name+"'(으)로 저장했어요.")}
 
-/* ---------- 사람별 진행 업무 ---------- */
+/* ---------- 사람별 진행 업무 ----------
+   사람마다 접어 두고(처음엔 모두 접힘), 펼치면 진행 중인 서류·일정, 그 아래 '완료' 묶음을 따로 펼쳐 본다. */
+const EVICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5.5" width="16" height="15" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg>';
+const CHEV='<svg class="chev" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 3 4 4-4 4"/></svg>';
+const pOpen=new Set(),pDone=new Set();
 function peopleHtml(){
-  const g={};
-  S.docs.filter(d=>!d.done).forEach(d=>{(g[d.by||""]=g[d.by||""]||{docs:[],evs:[]}).docs.push(d)});
-  S.events.filter(e=>!e.done).forEach(e=>{(g[e.by||""]=g[e.by||""]||{docs:[],evs:[]}).evs.push(e)});
+  const g={},grp=n=>g[n]=g[n]||{docs:[],evs:[],ddocs:[],devs:[]};
+  S.docs.forEach(d=>{const p=grp(d.by||"");(d.done?p.ddocs:p.docs).push(d)});
+  S.events.forEach(e=>{const p=grp(e.by||"");(e.done?p.devs:p.evs).push(e)});
   const names=Object.keys(g).sort((x,y)=>!x?1:!y?-1:x===ui.name?-1:y===ui.name?1:x.localeCompare(y,"ko"));
+  const docRow=(d,dn)=>'<li><button type="button" class="ev-doc'+(dn?" dn":"")+'" data-act="open" data-id="'+d.id+'"><span class="sq '+d.type+'"></span><span class="t">'+esc(d.title||"제목 없는 서류")+"<small>"+
+    esc((dn?[typeName(d.type),"완료",d.date?shortDate(d.date)+" 처리":""]:[typeName(d.type),STATUS[d.status],d.date?shortDate(d.date)+" 처리":"",dueText(d),edited(d)]).filter(Boolean).join(" · "))+"</small></span></button></li>";
+  const evRow=(e,dn)=>'<li><button type="button" class="ev-doc'+(dn?" dn":"")+'" data-act="goto" data-d="'+esc(e.date)+'"><span class="sq evm">'+EVICON+'</span><span class="t">'+esc(e.title)+"<small>"+(dn?"일정 · 완료 · ":"일정 · ")+(e.date?shortDate(e.date):"")+"</small></span></button></li>";
   let h='<div class="band neutral"><span>사람별 진행 업무</span><button type="button" data-act="pclose" aria-label="닫기">'+XICON+'</button></div><div class="sheet-body">';
-  if(!names.length)h+='<p class="empty">진행 중인 서류와 일정이 없어요.</p>';
-  names.forEach(n=>{
-    const p=g[n];
+  if(!names.length)h+='<p class="empty">아직 등록한 서류와 일정이 없어요.</p>';
+  names.forEach((n,i)=>{
+    const p=g[n],op=pOpen.has(n),dop=pDone.has(n),nd=p.ddocs.length+p.devs.length,id="pp"+i;
     p.docs.sort((x,y)=>(y.date||"").localeCompare(x.date||""));p.evs.sort((x,y)=>(x.date||"").localeCompare(y.date||""));
-    h+='<section class="person"><h4>'+(n?whoChip(n):"이름 없이 등록한 건")+(n&&n===ui.name?" (나)":"")+"<small>서류 "+p.docs.length+" · 일정 "+p.evs.length+"</small></h4><ul>";
-    p.docs.forEach(d=>{h+='<li><button type="button" class="ev-doc" data-act="open" data-id="'+d.id+'"><span class="sq '+d.type+'"></span><span class="t">'+esc(d.title||"제목 없는 서류")+"<small>"+esc([typeName(d.type),STATUS[d.status],d.date?shortDate(d.date)+" 처리":"",dueText(d),edited(d)].filter(Boolean).join(" · "))+"</small></span></button></li>"});
-    p.evs.forEach(e=>{h+='<li><button type="button" class="ev-doc" data-act="goto" data-d="'+esc(e.date)+'"><span class="sq cal"></span><span class="t">'+esc(e.title)+"<small>일정 · "+shortDate(e.date)+"</small></span></button></li>"});
-    h+="</ul></section>";
+    p.ddocs.sort((x,y)=>(y.date||"").localeCompare(x.date||""));p.devs.sort((x,y)=>(y.date||"").localeCompare(x.date||""));
+    h+='<section class="person"><h4><button type="button" class="ph" data-act="ptog" data-k="'+esc(n)+'" aria-expanded="'+op+'" aria-controls="'+id+'">'+CHEV+
+      (n?whoChip(n):'<span class="nn">이름 없이 등록한 건</span>')+(n&&n===ui.name?'<span class="me">나</span>':"")+
+      '<span class="pc">진행 서류 <b>'+p.docs.length+"</b> · 일정 <b>"+p.evs.length+"</b>"+(nd?' · 완료 '+nd:"")+"</span></button></h4>";
+    h+='<div class="pb" id="'+id+'"'+(op?"":" hidden")+">";
+    if(p.docs.length||p.evs.length)h+="<ul>"+p.docs.map(d=>docRow(d,false)).join("")+p.evs.map(e=>evRow(e,false)).join("")+"</ul>";
+    else h+='<p class="pe">진행 중인 서류와 일정이 없어요.</p>';
+    if(nd){
+      h+='<button type="button" class="pdn" data-act="pdtog" data-k="'+esc(n)+'" aria-expanded="'+dop+'">'+CHEV+"완료 "+nd+"건</button>";
+      if(dop)h+='<ul class="dl">'+p.ddocs.map(d=>docRow(d,true)).join("")+p.devs.map(e=>evRow(e,true)).join("")+"</ul>";
+    }
+    h+="</div></section>";
   });
-  return h+'<p class="hint">완료로 표시한 건은 빠지고, 진행 중인 서류와 일정만 등록한 사람별로 보여요.</p></div>';
+  return h+'<p class="hint">이름을 누르면 그 사람의 진행 중인 서류와 일정이 펼쳐지고, 완료로 표시한 건은 맨 아래 \'완료\'에 따로 모여요.</p></div>';
 }
 
 /* ---------- 알림 창 ---------- */
@@ -543,7 +558,7 @@ function searchHtml(){
   }
   if(evs.length){
     h+='<section class="sr"><h5>일정 '+evs.length+"건</h5><ul>";
-    evs.slice(0,30).forEach(e=>{h+='<li><button type="button" class="ev-doc" data-act="goto" data-d="'+esc(e.date)+'"><span class="sq cal"></span><span class="t">'+hl(e.title,ts)+"<small>"+esc([e.date?shortDate(e.date)+" "+DOW[parse(e.date).getDay()]+"요일":"",e.done?"완료":"",e.by?e.by+" 등록":""].filter(Boolean).join(" · "))+"</small></span></button></li>"});
+    evs.slice(0,30).forEach(e=>{h+='<li><button type="button" class="ev-doc" data-act="goto" data-d="'+esc(e.date)+'"><span class="sq evm">'+EVICON+'</span><span class="t">'+hl(e.title,ts)+"<small>"+esc([e.date?shortDate(e.date)+" "+DOW[parse(e.date).getDay()]+"요일":"",e.done?"완료":"",e.by?e.by+" 등록":""].filter(Boolean).join(" · "))+"</small></span></button></li>"});
     h+="</ul></section>";
   }
   return h;
@@ -765,6 +780,8 @@ document.addEventListener("click",e=>{
     case "talk":ui.feed=false;ui.people=false;ui.search=false;ui.talk=true;renderPanel();break;
     case "tkdel":if(S.talk.some(m=>m.id===id&&m.dev===DEV))deleteDoc(doc(db,"rooms",ui.room,"talk",id)).catch(werr);break;
     case "people":ui.feed=false;ui.people=true;renderPanel();break;
+    case "ptog":x=b.dataset.k;if(pOpen.has(x))pOpen.delete(x);else pOpen.add(x);renderPanel();break;
+    case "pdtog":x=b.dataset.k;if(pDone.has(x))pDone.delete(x);else pDone.add(x);renderPanel();break;
     case "feed":ui.people=false;ui.feed=true;renderPanel();break;
     case "readall":markSeen();renderPanel();break;
     case "feedgo":x=S.log.find(l=>l.id===id);if(!x)break;
@@ -792,7 +809,7 @@ document.addEventListener("click",e=>{
       tabIntoView();break;
     case "arch":ui.arch=!ui.arch;renderList();break;
     case "new":d={id:uid(),type:ui.tab,title:"",status:"review",dept:"",program:"",date:TODAY,due:"",dueT:"",reason:"",done:false,cal:false,memo:"",items:[],notes:[],by:ui.name,ts:clock()};S.docs.push(d);create("docs",d);renderAll();openDoc(d.id,true);nameHint();break;
-    case "open":if(ui.people||ui.feed)closePanel();openDoc(id,false);break;
+    case "open":if(ui.feed)closePanel();openDoc(id,false);break;
     case "close":closeDoc();break;
     case "save":d=docOf(ui.open);if(!d)break;commitDrafts(d);
       if(!d.title.trim()){renderSheet();toast("문서 번호와 건명을 적어 주세요.");x=$("fTitle");if(x)x.focus();break}

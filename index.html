@@ -463,13 +463,29 @@ body.docked .toast{bottom:338px}
 </div>
 <style>
 .band.neutral{--tb:var(--accent-soft);--tk:var(--accent)}
-.person{border-top:1px solid var(--line);padding-top:14px}
+.person{border-top:1px solid var(--line);padding-top:4px}
 .person:first-child{border-top:0;padding-top:0}
-.person h4{margin:0 0 4px;font:var(--dw) 17px/1.3 var(--display);display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
-.person h4 small{font:500 12.5px var(--body);color:var(--muted);font-variant-numeric:tabular-nums}
+.person+.person{margin-top:-10px}
+.person h4{margin:0}
+.ph{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;width:100%;min-height:52px;padding:8px 6px;margin:0 -6px;width:calc(100% + 12px);border-radius:12px;text-align:left}
+.ph:hover{background:var(--bg)}
+.ph .chev,.pdn .chev{flex:none;width:14px;height:14px;color:var(--muted);transition:transform .15s}
+.ph[aria-expanded="true"] .chev,.pdn[aria-expanded="true"] .chev{transform:rotate(90deg)}
+.ph .nn{font-weight:600;font-size:15px}
+.ph .me{font-size:11.5px;font-weight:700;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+.ph .pc{margin-left:auto;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.ph .pc b{color:var(--ink);font-weight:700}
+.pb{padding:0 0 12px 22px}
+.pe{margin:2px 0 4px;color:var(--muted);font-size:13.5px}
+.pdn{display:flex;align-items:center;gap:6px;height:38px;margin-top:4px;color:var(--muted);font-size:13.5px;font-weight:600;border-radius:8px}
+.pdn:hover{color:var(--ink)}
+.dl{border-left:2px solid var(--line);margin-left:6px!important;padding-left:10px!important}
+.ev-doc.dn .t{color:var(--muted)}
+.ev-doc.dn .sq{opacity:.55}
 .person ul{list-style:none;margin:0;padding:0}
-.sq.cal{background:var(--bg);color:var(--ink)}
-.ev-doc .sq.cal::after{border-radius:50%}
+.sq.evm{background:var(--bg);color:var(--muted)}
+.ev-doc .sq.evm::after{display:none}
+.ev-doc .sq.evm svg{width:14px;height:14px}
 .when{flex:none;font-size:12px;color:var(--muted);margin-top:5px;font-variant-numeric:tabular-nums}
 .ev .who{margin-top:0}
 #dayList .ev-doc .who{margin:0 40px 0 0}
@@ -543,6 +559,6 @@ mark{background:var(--s-again);color:var(--s-again-ink);border-radius:3px;paddin
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script type="module" src="app.js?v=22"></script>
+<script type="module" src="app.js?v=23"></script>
 </body>
 </html>
