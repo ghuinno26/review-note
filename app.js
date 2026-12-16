@@ -344,7 +344,7 @@ function exportCsv(){
   if(!S.docs.length){toast("내보낼 서류가 아직 없어요.");return}
   const rows=[EXP_HEAD].concat(exportRows(S.docs));
   const text=String.fromCharCode(0xFEFF)+rows.map(r=>r.map(csvCell).join(",")).join("\r\n");
-  saveBlob(new Blob([text],{type:"text/csv;charset=utf-8"}),"검토노트_전체_"+TODAY+".csv");
+  saveBlob(new Blob([text],{type:"text/csv;charset=utf-8"}),"업무노트_전체_"+TODAY+".csv");
   toast("서류 "+S.docs.length+"건을 CSV로 내려받았어요.");
 }
 function exportXlsx(){
@@ -352,7 +352,7 @@ function exportXlsx(){
   const sheets=[{name:"전체",rows:[EXP_HEAD].concat(exportRows(S.docs))}];
   TYPES.forEach(t=>sheets.push({name:t.name,rows:[EXP_HEAD].concat(exportRows(S.docs.filter(d=>d.type===t.k)))}));
   sheets.push({name:"일정",rows:[EV_HEAD].concat(eventRows())});
-  saveBlob(xlsxBlob(sheets),"검토노트_전체_"+TODAY+".xlsx");
+  saveBlob(xlsxBlob(sheets),"업무노트_전체_"+TODAY+".xlsx");
   toast("서류 "+S.docs.length+"건, 일정 "+S.events.length+"건을 엑셀로 내려받았어요.");
 }
 
@@ -493,7 +493,7 @@ function feedHtml(){
 function renderBell(){
   const n=others().filter(l=>l.ts>seen).length,b=$("bellN");
   b.textContent=n>99?"99+":n;b.hidden=!n;
-  document.title=(n?"("+n+") ":"")+"혁신사업단 검토노트";
+  document.title=(n?"("+n+") ":"")+"혁신사업단 업무 노트";
 }
 function markSeen(){seen=Math.max(clock(),S.log.reduce((m,l)=>Math.max(m,l.ts||0),0));lsSet(KEY+"-seen",String(seen));renderBell()}
 /* ---------- 검색 ---------- */
