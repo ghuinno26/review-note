@@ -290,7 +290,7 @@ const ADDS=["first","note"];let sheetFor=null;
 /* 여러 줄 입력칸 높이를 내용에 맞춘다 */
 function fit(t){t.style.height="auto";t.style.height=(t.scrollHeight+t.offsetHeight-t.clientHeight)+"px"}
 function fitAll(){$("sheet").querySelectorAll("textarea").forEach(fit)}
-function edby(i){return i.eby&&i.eby!==i.by?'<small class="edby">'+esc(i.eby)+" 수정</small>":""}
+function edby(i){return i.eby&&i.eby!==i.by?'<small class="edby">'+esc(i.eby)+" 수정"+(i.eat?" "+stampText(i.eat):"")+"</small>":""}
 function openDoc(id,isNew){ui.open=id;ui.isNew=!!isNew;ui.confirmDel=false;renderSheet();if(isNew){const t=$("fTitle");if(t)t.focus()}}
 /* 입력칸에 쓰다 만 글은 닫을 때 항목으로 넣어 준다 */
 function commitDrafts(d){
@@ -848,7 +848,7 @@ function editLine(t,final){
   if(!v.trim()){if(final){t.value=cur.text;fit(t)}return}      /* 다 지운 채로는 저장하지 않는다 (삭제는 × 버튼) */
   if(final&&t.value!==v){t.value=v;fit(t)}
   if(v===cur.text)return;
-  d[key]=d[key].map(i=>i.id===id?Object.assign({},i,{text:v},ui.name&&ui.name!==i.by?{eby:ui.name}:{}):i);patchLater("docs",d.id,{[key]:d[key]});logDoc("edit",d);
+  d[key]=d[key].map(i=>i.id===id?Object.assign({},i,{text:v},ui.name&&ui.name!==i.by?{eby:ui.name,eat:clock()}:{}):i);patchLater("docs",d.id,{[key]:d[key]});logDoc("edit",d);
 }
 document.addEventListener("input",e=>{
   const t=e.target,ds=t.dataset||{};
