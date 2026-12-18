@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>업무 노트 위젯</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css" rel="stylesheet">
+<style>
+/* 설계: 색 서류철. 종류별 색 서류철 안에 흰 서류가 겹쳐 꽂혀 있고, 메모는 노란 붙임쪽지. 휴대폰 달력은 한 주만 보이고 펼치면 한 달. 색 테마(--b,--a,--p-*,--k-*)와 글꼴(data-font)은 꾸미기에서 바꾼다. */
+:root{
+  --b:#F3F5FB; --a:#4D6CE1; --p-plan:#CFE0FF; --k-plan:#2B4FB3; --p-exp:#FFD9C7; --k-exp:#9D4721; --p-bud:#C7EEDB; --k-bud:#1B6E4A; --p-etc:#E1D7FF; --k-etc:#5A3FB0; --p-etc2:#FBD9E8; --k-etc2:#A33A6B;
+  --bg:var(--b); --paper:#FFFFFF; --ink:#222A3F; --muted:#6B7488; --line:#E4E8F1; --accent:var(--a); --on-accent:#FFFFFF; --ok:#26865C; --on-ok:#FFFFFF;
+  --accent-soft:color-mix(in srgb,var(--accent) 12%,var(--paper));
+  --t-plan:var(--p-plan); --t-plan-ink:var(--k-plan); --t-exp:var(--p-exp); --t-exp-ink:var(--k-exp); --t-bud:var(--p-bud); --t-bud-ink:var(--k-bud); --t-etc:var(--p-etc); --t-etc-ink:var(--k-etc); --t-etc2:var(--p-etc2); --t-etc2-ink:var(--k-etc2);
+  --s-review:#E6EEFF; --s-review-ink:#2E57C7; --s-return:#FFE3E5; --s-return-ink:#C22F3B; --s-again:#FFF0CC; --s-again-ink:#8A5700;
+  --stick:#FFF6C8; --stick-ink:#6B5300; --sun:#D2485A; --sat:#3F6BD8; --shadow:0 1px 2px rgba(48,66,130,.06),0 8px 24px rgba(48,66,130,.07);
+  --dw:400; --fb:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;
+  --body:var(--fb); --display:"Gowun Dodum",var(--fb);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;
+  --bg:color-mix(in srgb,var(--a) 6%,#141722); --paper:#1D2232; --ink:#E9ECF5; --muted:#9AA3B8; --line:#2D3450; --accent:color-mix(in srgb,var(--a) 48%,#fff); --on-accent:#141722; --ok:#5FD3A2; --on-ok:#10231B;
+  --t-plan:color-mix(in srgb,var(--k-plan) 44%,#141722); --t-plan-ink:var(--p-plan); --t-exp:color-mix(in srgb,var(--k-exp) 44%,#141722); --t-exp-ink:var(--p-exp); --t-bud:color-mix(in srgb,var(--k-bud) 44%,#141722); --t-bud-ink:var(--p-bud); --t-etc:color-mix(in srgb,var(--k-etc) 44%,#141722); --t-etc-ink:var(--p-etc); --t-etc2:color-mix(in srgb,var(--k-etc2) 44%,#141722); --t-etc2-ink:var(--p-etc2);
+  --s-review:#26386B; --s-review-ink:#C2D2FF; --s-return:#5A2530; --s-return-ink:#FFC4C9; --s-again:#54421A; --s-again-ink:#FFE2A1;
+  --stick:#3F3820; --stick-ink:#F3E3A6; --sun:#FF8E9B; --sat:#8FB0FF; --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.28);}}
+:root[data-theme="dark"]{color-scheme:dark;
+  --bg:color-mix(in srgb,var(--a) 6%,#141722); --paper:#1D2232; --ink:#E9ECF5; --muted:#9AA3B8; --line:#2D3450; --accent:color-mix(in srgb,var(--a) 48%,#fff); --on-accent:#141722; --ok:#5FD3A2; --on-ok:#10231B;
+  --t-plan:color-mix(in srgb,var(--k-plan) 44%,#141722); --t-plan-ink:var(--p-plan); --t-exp:color-mix(in srgb,var(--k-exp) 44%,#141722); --t-exp-ink:var(--p-exp); --t-bud:color-mix(in srgb,var(--k-bud) 44%,#141722); --t-bud-ink:var(--p-bud); --t-etc:color-mix(in srgb,var(--k-etc) 44%,#141722); --t-etc-ink:var(--p-etc); --t-etc2:color-mix(in srgb,var(--k-etc2) 44%,#141722); --t-etc2-ink:var(--p-etc2);
+  --s-review:#26386B; --s-review-ink:#C2D2FF; --s-return:#5A2530; --s-return-ink:#FFC4C9; --s-again:#54421A; --s-again-ink:#FFE2A1;
+  --stick:#3F3820; --stick-ink:#F3E3A6; --sun:#FF8E9B; --sat:#8FB0FF; --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.28);}
+:root[data-font="pretendard"]{--display:var(--fb);--dw:700}
+:root[data-font="gowun"]{--body:"Gowun Dodum",var(--fb);--display:var(--body);font-synthesis:none}
+:root[data-font="jua"]{--body:"Jua",var(--fb);--display:var(--body);font-synthesis:none}
+:root[data-font="batang"]{--body:"Gowun Batang","Noto Serif KR",AppleMyungjo,Batang,serif;--display:var(--body);--dw:700}
+:root[data-font="plex"]{--body:"IBM Plex Sans KR",var(--fb);--display:var(--body);--dw:600}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.5 var(--body);-webkit-font-smoothing:antialiased}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+[hidden]{display:none!important}
+
+/* ---------- 위젯 ----------
+   바탕화면 한쪽에 두는 작은 창. 날짜마다 흰 종이 한 장, 서류는 종류 색 띠로 구분한다. */
+html,body{height:100%}
+body{overflow:hidden;font-size:14px}
+.w{position:relative;display:flex;flex-direction:column;height:100vh;max-width:440px;margin:0 auto;background:var(--bg)}
+html:not(.app) .w{box-shadow:0 0 0 1px var(--line)}
+.hd{display:flex;align-items:center;gap:8px;padding:12px 10px 10px 16px}
+html.app .hd{-webkit-app-region:drag;user-select:none}
+html.app .hd button,html.app .hd a{-webkit-app-region:no-drag}
+.ttl{display:flex;flex-direction:column;min-width:0;flex:1}
+.ttl b{font:var(--dw) 19px/1.2 var(--display);letter-spacing:-.01em}
+.ttl span{font-size:12px;color:var(--muted);margin-top:1px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:none}
+.dot.warn{background:#E3A008}.dot.bad{background:#D64545}
+.hb{display:flex;gap:2px}
+.ib{width:30px;height:30px;display:grid;place-items:center;border-radius:8px;color:var(--muted)}
+.ib:hover{background:var(--paper);color:var(--ink)}
+.ib svg{width:16px;height:16px}
+.ib[aria-pressed="true"]{color:var(--accent);background:var(--accent-soft)}
+.menu{position:absolute;top:50px;right:10px;z-index:5;min-width:210px;background:var(--paper);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:6px;display:flex;flex-direction:column}
+.menu>button{display:flex;justify-content:space-between;align-items:baseline;gap:10px;text-align:left;padding:9px 10px;border-radius:8px;font-size:13.5px}
+.menu>button:hover{background:var(--bg)}
+.menu small{color:var(--muted);font-size:12px}
+.menu .warnb{color:var(--s-return-ink)}
+.mrow{display:flex;gap:6px;align-items:center;padding:6px}
+.mrow label{font-size:12.5px;color:var(--muted);flex:none}
+.mrow input{flex:1;min-width:0;height:32px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--bg)}
+.mrow button{height:32px;padding:0 10px;border-radius:8px;background:var(--accent);color:var(--on-accent);font-weight:600;font-size:13px}
+.list{flex:1;overflow-y:auto;padding:0 10px 12px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.day{background:var(--paper);border-radius:14px;box-shadow:var(--shadow);padding:8px 6px 4px;margin-bottom:8px}
+.day h2{display:flex;align-items:baseline;gap:6px;margin:0;padding:2px 8px 4px;font-size:13px;font-weight:400;color:var(--muted)}
+.day h2 b{font-weight:700;color:var(--ink)}
+.day.today h2 b{color:var(--accent)}
+.day.sun h2 b{color:var(--sun)}.day.sat h2 b{color:var(--sat)}
+.day.late h2 b{color:var(--s-return-ink)}
+.day ul{list-style:none;margin:0;padding:0}
+.day li{display:flex;align-items:center;gap:8px;min-height:36px;padding:4px 6px;border-radius:10px}
+.day li:hover{background:var(--bg)}
+.t{flex:1;min-width:0;line-height:1.35;overflow-wrap:anywhere}
+.t small{display:block;font-size:11.5px;color:var(--muted);margin-top:1px}
+.t small.late{color:var(--s-return-ink)}
+.chk{flex:none;width:20px;height:20px;border:1.5px solid color-mix(in srgb,var(--muted) 55%,var(--paper));border-radius:6px;display:grid;place-items:center;color:transparent}
+.chk svg{width:12px;height:12px}
+.chk:hover,.chk:focus-visible{border-color:var(--ok);color:var(--ok)}
+.open{flex:1;min-width:0;display:flex;align-items:center;gap:9px;text-align:left}
+.bar{flex:none;width:5px;align-self:stretch;min-height:28px;border-radius:3px;background:var(--t-etc-ink)}
+.t-plan .bar{background:var(--t-plan-ink)}.t-exp .bar{background:var(--t-exp-ink)}.t-bud .bar{background:var(--t-bud-ink)}.t-etc .bar{background:var(--t-etc-ink)}.t-etc2 .bar{background:var(--t-etc2-ink)}
+.open:hover .t{text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+.who{flex:none;font-size:11.5px;line-height:1;padding:4px 7px;border-radius:6px;background:var(--accent-soft);color:var(--accent);white-space:nowrap}
+.empty{margin:24px 12px;text-align:center;color:var(--muted);font-size:13.5px;line-height:1.6}
+.add{display:flex;gap:6px;padding:10px;background:var(--paper);border-top:1px solid var(--line)}
+.add input{height:36px;border:1px solid var(--line);border-radius:9px;background:var(--bg);padding:0 9px;min-width:0}
+.add input[type=date]{flex:none;width:128px;font-size:13px;color:var(--muted)}
+.add input:not([type]){flex:1}
+.add input:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:transparent}
+.add button{flex:none;height:36px;padding:0 13px;border-radius:9px;background:var(--accent);color:var(--on-accent);font-weight:600}
+.gate{flex:1;display:flex;flex-direction:column;gap:12px;padding:8px 20px 20px;overflow-y:auto}
+.gate h1{margin:6px 0 0;font:var(--dw) 22px/1.3 var(--display)}
+.gate p{margin:0;color:var(--muted);font-size:13px;line-height:1.6}
+.gate label{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:600}
+.gate input{height:40px;border:1px solid var(--line);border-radius:10px;background:var(--paper);padding:0 11px;font-weight:400}
+.gate button{height:42px;border-radius:10px;background:var(--accent);color:var(--on-accent);font-weight:700;margin-top:4px}
+.gate button:disabled{opacity:.6}
+.err{color:var(--s-return-ink);font-size:13px}
+.toast{position:absolute;left:10px;right:10px;bottom:64px;z-index:6;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:11px;background:#232A3D;color:#fff;font-size:13px;box-shadow:var(--shadow)}
+.toast span{flex:1}
+.toast button{color:#BFD0FF;font-weight:700}
+</style>
+<script>
+(function(){
+var P={"sky":{"n":"하늘","b":"#F3F5FB","a":"#4D6CE1","p":["#CFE0FF","#FFD9C7","#C7EEDB","#E1D7FF","#FBD9E8"],"k":["#2B4FB3","#9D4721","#1B6E4A","#5A3FB0","#A33A6B"]},"peach":{"n":"복숭아","b":"#FCF5F3","a":"#C54A64","p":["#FFDCCB","#FFE9B8","#D9EFC9","#F9D3DE","#D9E6FA"],"k":["#A24528","#8A5A00","#3E7226","#A53658","#2F5A9A"]},"mint":{"n":"민트","b":"#F1F7F5","a":"#1A8369","p":["#C9EFE3","#FCE3B5","#CDE6F7","#E3DCF5","#F7D9E3"],"k":["#17705A","#895A0A","#1F5F8F","#5B45A0","#A23A62"]},"lav":{"n":"라벤더","b":"#F6F4FB","a":"#7B5BE0","p":["#E2D9FF","#FFD7E4","#CFE5FF","#D8F0E0","#FFE9BF"],"k":["#553BB0","#A83763","#2A569F","#237048","#8A5A00"]},"butter":{"n":"버터","b":"#FBF8EE","a":"#A96500","p":["#FFEDB3","#FFD9C2","#DDEFC4","#CFE6F5","#E6DCF7"],"k":["#7D5A00","#9B4821","#4A7020","#1F5E86","#5B45A0"]},"mono":{"n":"모노","b":"#F5F5F4","a":"#2F3441","p":["#E4E6EA","#EDE7DD","#DFE8E3","#E7E2EC","#E9E4DF"],"k":["#3A4050","#5F5140","#3C5548","#51475E","#57504A"]}};
+var F={pair:{n:"기본 조합"},pretendard:{n:"프리텐다드"},gowun:{n:"고운돋움"},jua:{n:"주아",u:"family=Jua"},batang:{n:"고운바탕",u:"family=Gowun+Batang:wght@400;700"},plex:{n:"IBM 플렉스",u:"family=IBM+Plex+Sans+KR:wght@400;500;600;700"}};
+var T=["plan","exp","bud","etc","etc2"],root=document.documentElement,loaded={};
+function apply(l){
+  var p=P[l.pal]||P.sky,s=root.style;
+  s.setProperty("--b",p.b);s.setProperty("--a",p.a);
+  T.forEach(function(t,i){s.setProperty("--p-"+t,p.p[i]);s.setProperty("--k-"+t,p.k[i])});
+  var f=F[l.font]?l.font:"pair";
+  if(f==="pair")root.removeAttribute("data-font");else root.setAttribute("data-font",f);
+  var u=F[f].u;
+  if(u&&!loaded[f]){loaded[f]=1;var k=document.createElement("link");k.rel="stylesheet";k.href="https://fonts.googleapis.com/css2?"+u+"&display=swap";document.head.appendChild(k)}
+}
+var look={pal:"sky",font:"pair"};
+try{var r=JSON.parse(localStorage.getItem("reviewnote-look")||"null");if(r&&P[r.pal])look.pal=r.pal;if(r&&F[r.font])look.font=r.font}catch(e){}
+apply(look);
+window.__look={P:P,F:F,cur:look,apply:apply};
+})();
+</script>
+</head>
+<body>
+<div class="w">
+  <header class="hd">
+    <div class="ttl"><b>업무 노트</b><span id="today"></span></div>
+    <span class="dot warn" id="dot" role="img" aria-label="연결 중"></span>
+    <div class="hb">
+      <button type="button" class="ib" id="pinBtn" data-act="pin" aria-pressed="false" title="다른 창 위에 항상 두기" hidden><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.6 1.9 14.1 6.4M10.9 3.2 6.4 6.2 4.1 6 10 11.9l-.2-2.3 3-4.5M7 9l-4.6 4.6"/></svg></button>
+      <button type="button" class="ib" data-act="site" title="업무 노트 사이트 열기" aria-label="업무 노트 사이트 열기"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2.5h4.5V7M13.5 2.5 7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"/></svg></button>
+      <button type="button" class="ib" id="menuBtn" data-act="menu" aria-expanded="false" aria-controls="menu" title="메뉴" aria-label="메뉴"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="12.5" cy="8" r="1.3"/></svg></button>
+      <button type="button" class="ib" id="hideBtn" data-act="hide" title="숨기기 (트레이 아이콘을 누르면 다시 보여요)" aria-label="숨기기" hidden><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3.5 8h9"/></svg></button>
+    </div>
+  </header>
+  <div class="menu" id="menu" hidden></div>
+  <main class="list" id="main" hidden></main>
+  <form class="gate" id="gate" autocomplete="off" hidden>
+    <h1>업무 노트 위젯</h1>
+    <p>사이트와 같은 팀 암호로 들어가요. 들어가면 앞으로 2주 일정과 달력에 표시한 서류가 보이고, 여기서 적은 일정은 사이트에 바로 올라가요.</p>
+    <label>내 이름<input id="gName" maxlength="12" placeholder="사이트에서 쓰는 이름"></label>
+    <label>팀 암호<input id="gPass" type="password" autocomplete="off"></label>
+    <p class="err" id="gErr" role="alert" hidden></p>
+    <button type="submit" id="gBtn">들어가기</button>
+    <p>암호 자체는 저장하지 않고, 암호로 만든 열쇠만 이 컴퓨터에 남겨요.</p>
+  </form>
+  <form class="add" id="add" autocomplete="off" hidden>
+    <input type="date" id="addDate" aria-label="날짜">
+    <input id="addText" maxlength="80" placeholder="일정 적기" aria-label="일정 적기">
+    <button type="submit">추가</button>
+  </form>
+  <div class="toast" id="toast" role="status" hidden></div>
+</div>
+<script type="module" src="widget.js?v=1"></script>
+</body>
+</html>

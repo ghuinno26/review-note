@@ -34,6 +34,7 @@ function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{if(v==null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){}}
 
 let TODAY = ymd(new Date(clock()));
+let DEEP=(location.hash.match(/^#doc=([A-Za-z0-9_-]{1,64})$/)||[])[1]||"";
 const S = {docs:[],events:[],log:[],talk:[],people:{}};
 const ui = {room:"",tab:"exp",sel:TODAY,month:TODAY.slice(0,7),arch:false,doneEv:false,open:null,isNew:false,confirmDel:false,leaveAsk:false,people:false,feed:false,search:false,talk:false,tq:"",menu:false,stats:false,stType:"all",stDays:0,stOpen:"",calOpen:lsGet(KEY+"-calopen")==="1",q:"",hinted:false,
   name:lsGet(KEY+"-name")||"",nameSkip:lsGet(KEY+"-name-skip")==="1"};
@@ -83,7 +84,7 @@ function connect(){
     unsub.push(onSnapshot(collection(db,"rooms",ui.room,c),{includeMetadataChanges:true},snap=>{
       S[c]=snap.docs.map(d=>shape(c,d.id,d.data()));
       const first=!meta[c];meta[c]=snap.metadata;failed=null;setSync();renderAll(true);
-      if(first&&c==="docs")tabIntoView();
+      if(first&&c==="docs"){tabIntoView();if(DEEP){const d=docOf(DEEP);DEEP="";if(d){ui.tab=d.type;ui.arch=!!d.done;renderTabs();renderList();tabIntoView();openDoc(d.id,false)}}}
     },err=>{console.error("[검토노트] 연결 실패",err);failed=err;setSync();renderAll(true)}));
   });
 }
