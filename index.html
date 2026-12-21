@@ -86,7 +86,7 @@ window.__look={P:P,F:F,cur:look,apply:apply};
 .tq-res[hidden]{display:none}
 .tq-res ul{list-style:none;margin:0;padding:0}
 .top .btns{order:4}
-@media (min-width:900px){.tq{flex:1 1 240px;order:0;max-width:640px;margin:0 8px}.top .btns{order:0;margin-left:auto}}
+@media (min-width:1080px){.tq{flex:0 1 300px;order:0;margin:0 6px 0 auto}.top .btns{order:0}.tq-res{left:auto;width:min(520px,70vw)}.top .badge{margin-left:0}}
 .mm{--tb:var(--stick);--tk:var(--stick-ink)}
 .rows.memos{padding:0 16px}
 .mm-add{padding:6px 0 14px}
@@ -94,6 +94,11 @@ window.__look={P:P,F:F,cur:look,apply:apply};
 .mm-it{border-top:1px solid var(--line);padding:8px 0 10px}
 .mm-it .it{padding:2px 0}
 .mm-it .tx{font-size:15.5px;line-height:1.55}
+.mm-by{padding-left:34px}
+.ev .pin{width:28px;height:28px}
+.ev.pinned .txt{color:var(--accent);font-weight:600}
+.mm-it.pinned .it:not(.on) .tx{color:var(--accent)}
+.mm-it .pin{width:28px;height:28px}
 .mm-by{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:2px}
 .mm-by .when{margin-top:0}
 .rows.memos .none-yet{margin:0}
@@ -595,6 +600,6 @@ mark{background:var(--s-again);color:var(--s-again-ink);border-radius:3px;paddin
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script type="module" src="app.js?v=28"></script>
+<script type="module" src="app.js?v=29"></script>
 </body>
 </html>

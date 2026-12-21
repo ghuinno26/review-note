@@ -18,6 +18,7 @@ const SECS = [{k:"first",name:"검토 사항"}];   /* 예전 "재접수 확인" 
 const DOW = ["일","월","화","수","목","금","토"];
 const CHECK = '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2.5 7.4 3 3 6-6.6"/></svg>';
 const PIN='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="pf" d="M9.6 1.9 14.1 6.4 13 5.1l-3 4.5.2 2.3L4.1 6l2.3.2 4.5-3z"/><path d="M7 9l-4.6 4.6"/></svg>';
+function pinBtn(c,id,on,name){return '<button type="button" class="pin" data-act="pin" data-c="'+c+'" data-id="'+id+'" aria-pressed="'+!!on+'" title="'+(on?"고정 풀기":"맨 위에 고정")+'" aria-label="'+esc(name)+(on?" 고정 풀기":" 맨 위에 고정")+'">'+PIN+"</button>"}
 const SIMPLE={plan:1,exp:1};   /* 추진계획·지출결의서: 부서·처리일자·달력 표시만 한 줄로 */
 const XICON = '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m3 3 8 8M11 3l-8 8"/></svg>';
 
@@ -199,9 +200,9 @@ function renderCal(){
 }
 function renderDay(){
   $("dayTitle").textContent=longDate(ui.sel)+(holiday(ui.sel)?" · "+holiday(ui.sel):"")+(ui.sel===TODAY?" · 오늘":"");
-  const evs=S.events.filter(e=>e.date===ui.sel).sort((a,b)=>(a.ts||0)-(b.ts||0)),open=evs.filter(e=>!e.done),done=evs.filter(e=>e.done);
+  const evs=S.events.filter(e=>e.date===ui.sel).sort((a,b)=>(b.pin?1:0)-(a.pin?1:0)||(a.ts||0)-(b.ts||0)),open=evs.filter(e=>!e.done),done=evs.filter(e=>e.done);
   const docs=S.docs.filter(d=>!d.done&&d.cal&&calDate(d)===ui.sel).sort((x,y)=>(x.dueT||"99").localeCompare(y.dueT||"99"));let h="";
-  open.forEach(e=>{h+='<li class="ev"><button type="button" class="chk" data-act="evdone" data-id="'+e.id+'" aria-label="'+esc(e.title)+' 완료로 표시">'+CHECK+'</button><span class="txt">'+esc(e.title)+'</span>'+(e.by?whoChip(e.by):"")+'<button type="button" class="x" data-act="evdel" data-id="'+e.id+'" aria-label="'+esc(e.title)+' 삭제">'+XICON+"</button></li>"});
+  open.forEach(e=>{h+='<li class="ev'+(e.pin?" pinned":"")+'"><button type="button" class="chk" data-act="evdone" data-id="'+e.id+'" aria-label="'+esc(e.title)+' 완료로 표시">'+CHECK+'</button><span class="txt">'+esc(e.title)+'</span>'+(e.by?whoChip(e.by):"")+pinBtn("events",e.id,e.pin,e.title)+'<button type="button" class="x" data-act="evdel" data-id="'+e.id+'" aria-label="'+esc(e.title)+' 삭제">'+XICON+"</button></li>"});
   docs.forEach(d=>{h+='<li><button type="button" class="ev-doc" data-act="open" data-id="'+d.id+'"><span class="sq '+d.type+'"></span><span class="t">'+esc(d.title||"제목 없는 서류")+"<small>"+esc([typeName(d.type),STATUS[d.status],d.due?"마감"+(d.dueT?" "+d.dueT:""):"",edited(d)].filter(Boolean).join(" · "))+"</small></span>"+(d.by?whoChip(d.by):"")+"</button></li>"});
   if(!open.length&&!docs.length)h+='<li class="empty">'+(loaded("events")?"적어 둔 일정이 없어요.":"불러오는 중…")+"</li>";
   if(done.length){
@@ -228,10 +229,10 @@ function renderMemos(force){
   $("paperTitle").innerHTML="메모<small>"+S.memos.length+"개</small>";$("newBtn").hidden=true;$("arch").innerHTML="";
   if(!force&&memoBusy()&&$("memoAdd"))return;   /* 적는 중에는 다시 그리지 않는다 */
   const draft=$("memoAdd")?$("memoAdd").value:"";
-  const list=S.memos.slice().sort((x,y)=>(y.ts||0)-(x.ts||0));
+  const list=S.memos.slice().sort((x,y)=>(y.pin?1:0)-(x.pin?1:0)||(x.done?1:0)-(y.done?1:0)||(y.ts||0)-(x.ts||0));   /* 고정 → 진행 중 → 끝낸 것 */
   let h='<li class="mm-add"><form class="addit" id="memoForm" autocomplete="off"><textarea rows="2" id="memoAdd" placeholder="메모 적기 (Ctrl+Enter로 추가)" aria-label="메모 적기" maxlength="2000"></textarea><button class="btn" type="submit">추가</button></form></li>';
   list.forEach(m=>{
-    h+='<li class="mm-it"><div class="it"><span class="txw"><textarea class="tx" rows="1" data-memo="'+m.id+'" aria-label="메모 고치기" maxlength="2000">'+esc(m.text)+"</textarea></span>"+
+    h+='<li class="mm-it'+(m.pin?" pinned":"")+'"><div class="it'+(m.done?" on":"")+'"><button type="button" class="box'+(m.done?" on":"")+'" data-act="memotick" data-id="'+m.id+'" aria-pressed="'+!!m.done+'" aria-label="'+esc(m.text.slice(0,30))+(m.done?" 다시 진행 중으로":" 끝냄으로 표시")+'">'+CHECK+'</button><span class="txw"><textarea class="tx" rows="1" data-memo="'+m.id+'" aria-label="메모 고치기" maxlength="2000">'+esc(m.text)+"</textarea></span>"+pinBtn("memos",m.id,m.pin,m.text.slice(0,30))+
       '<button type="button" class="x" data-act="memorm" data-id="'+m.id+'" aria-label="메모 삭제">'+XICON+"</button></div>"+
       '<div class="mm-by">'+(m.by?whoChip(m.by):"")+'<span class="when">'+(m.ts?stampText(m.ts):"")+"</span>"+(m.eby&&m.eby!==m.by?'<small class="edby">'+esc(m.eby)+" 수정"+(m.eat?" "+stampText(m.eat):"")+"</small>":"")+"</div></li>";
   });
@@ -265,7 +266,7 @@ function renderList(){
       (d.due?dueChip(d):nil("c-due"))+
       (d.items.length?progress(d):nil("c-prog"))+
       '<span class="c-who">'+(d.by?whoChip(d.by):'<span class="nil">—</span>')+(ed?"<small>"+esc(ed)+"</small>":"")+"</span>"+
-      '</button><button type="button" class="pin" data-act="pin" data-id="'+d.id+'" aria-pressed="'+!!d.pin+'" title="'+(d.pin?"고정 풀기":"맨 위에 고정")+'" aria-label="'+esc(d.title||"제목 없는 서류")+(d.pin?" 고정 풀기":" 맨 위에 고정")+'">'+PIN+"</button></li>";
+      "</button>"+pinBtn("docs",d.id,d.pin,d.title||"제목 없는 서류")+"</li>";
   });
   $("rows").innerHTML=h||'<li class="none-yet">'+(loaded("docs")?"진행 중인 서류가 없어요. 새 서류를 눌러 첫 건을 적어 보세요.":"불러오는 중…")+"</li>";
   let a="";
@@ -864,7 +865,9 @@ document.addEventListener("click",e=>{
       if(!d.title.trim()){renderSheet();toast("문서 번호와 건명을 적어 주세요.");x=$("fTitle");if(x)x.focus();break}
       closeDoc();toast("등록했어요.");break;
     case "done":d=docOf(id);if(d){if(ui.open===id){commitDrafts(d);if(ui.isNew){ui.isNew=false;logDoc("new",d)}}d.done=true;patch("docs",id,{done:true});logDoc("done",d);ui.open=null;renderAll();toast("완료 보관으로 옮겼어요.",()=>{patch("docs",id,{done:false})})}break;
-    case "pin":d=docOf(id);if(d){d.pin=!d.pin;patch("docs",id,{pin:d.pin});renderList();x=$("rows").querySelector('.pin[data-id="'+id+'"]');if(x)x.focus()}break;
+    case "pin":{const c=b.dataset.c||"docs",o=c==="docs"?docOf(id):S[c].find(v=>v.id===id);if(o){o.pin=!o.pin;updateDoc(refOf(c,id),{pin:o.pin}).catch(werr);
+      if(c==="events")renderDay();else if(c==="memos")renderMemos(true);else renderList();x=document.querySelector('.pin[data-c="'+c+'"][data-id="'+id+'"]');if(x)x.focus()}}break;
+    case "memotick":x=S.memos.find(m=>m.id===id);if(x){x.done=!x.done;updateDoc(refOf("memos",id),{done:x.done}).catch(werr);renderMemos(true);x=$("rows").querySelector('[data-act="memotick"][data-id="'+id+'"]');if(x)x.focus()}break;
     case "undone":d=docOf(id);if(d){d.done=false;patch("docs",id,{done:false});logDoc("undone",d);renderAll()}break;
     case "status":d=docOf(ui.open);if(d&&d.status!==b.dataset.k){d.status=b.dataset.k;patch("docs",d.id,{status:d.status});logDoc("status",d,{st:d.status});renderAll()}break;
     case "cal":d=docOf(ui.open);if(d){d.cal=!d.cal;patch("docs",d.id,{cal:d.cal});logDoc("edit",d);renderAll();x=$("sheet").querySelector('[data-act="cal"]');if(x)x.focus()}break;
