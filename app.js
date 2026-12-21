@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getFirestore, collection, doc, onSnapshot, getDoc, getDocs, setDoc, updateDoc, deleteDoc, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, collection, doc, onSnapshot, getDoc, getDocs, setDoc, updateDoc, deleteDoc, query, orderBy, limit, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 /* Firebase 웹 설정값: 사이트 코드에 공개로 들어가는 식별 정보다. 접근 제한은 Firestore 보안 규칙이 맡는다. */
 const CFG = {
@@ -40,7 +40,7 @@ let TODAY = ymd(new Date(clock()));
 let DEEP=(location.hash.match(/^#doc=([A-Za-z0-9_-]{1,64})$/)||[])[1]||"";
 const S = {docs:[],events:[],log:[],talk:[],memos:[],people:{}};
 const MEMO="memo";   /* 서류 종류가 아닌 따로 된 탭: 팀이 같이 보는 메모장 */
-const ui = {room:"",tab:"exp",sel:TODAY,month:TODAY.slice(0,7),arch:false,doneEv:false,open:null,isNew:false,confirmDel:false,leaveAsk:false,people:false,feed:false,search:false,talk:false,tq:"",menu:false,stats:false,stType:"all",stDays:0,stOpen:"",calOpen:lsGet(KEY+"-calopen")==="1",q:"",hinted:false,
+const ui = {room:"",tab:"exp",sel:TODAY,month:TODAY.slice(0,7),arch:false,doneEv:false,open:null,isNew:false,confirmDel:false,leaveAsk:false,people:false,feed:false,search:false,talk:false,tq:"",menu:false,stats:false,stType:"all",stDays:0,stOpen:"",trash:false,fSt:"",fDept:"",archM:{},calOpen:lsGet(KEY+"-calopen")==="1",q:"",hinted:false,
   name:lsGet(KEY+"-name")||"",nameSkip:lsGet(KEY+"-name-skip")==="1"};
 const tb = lsGet(KEY+"-tab"); if(tb&&(tb===MEMO||TYPES.some(t=>t.k===tb)))ui.tab=tb;
 
@@ -50,7 +50,9 @@ const meta={docs:null,events:null};
 const pend={};            /* id -> {coll, patch, timer}: 입력 중인 변경을 잠깐 모았다가 한 번에 저장 */
 function refOf(c,id){return doc(db,"rooms",ui.room,c,id)}
 function werr(e){ if(e&&e.code==="not-found")return; console.error("[검토노트] 저장 실패",e); failed=e; setSync(); }
-function flush(id){const p=pend[id];if(!p)return;clearTimeout(p.timer);delete pend[id];updateDoc(refOf(p.coll,id),p.patch).catch(werr);setSync()}
+/* 저장할 때마다 서버 시각(ut)을 남긴다. 구글 캘린더 연결이 전부가 아니라 '바뀐 것만' 읽게 하려는 것 */
+function save(c,id,p){updateDoc(refOf(c,id),Object.assign({},p,{ut:serverTimestamp()})).catch(werr)}
+function flush(id){const p=pend[id];if(!p)return;clearTimeout(p.timer);delete pend[id];save(p.coll,id,p.patch);setSync()}
 function flushAll(){Object.keys(pend).forEach(flush)}
 /* 등록한 사람이 아닌 사람이 서류를 바꾸면 '수정'으로 남긴다 */
 function mark(c,id,p){
@@ -59,9 +61,13 @@ function mark(c,id,p){
   d.eby=ui.name;d.eat=clock();return Object.assign({},p,{eby:d.eby,eat:d.eat});
 }
 function patchLater(c,id,p){p=mark(c,id,p);const q=pend[id]||(pend[id]={coll:c,patch:{}});Object.assign(q.patch,p);clearTimeout(q.timer);q.timer=setTimeout(()=>flush(id),450);setSync()}
-function patch(c,id,p){p=mark(c,id,p);flush(id);updateDoc(refOf(c,id),p).catch(werr)}
-function create(c,obj){const data=Object.assign({},obj);delete data.id;setDoc(refOf(c,obj.id),data).catch(werr)}
+function patch(c,id,p){p=mark(c,id,p);flush(id);save(c,id,p)}
+function create(c,obj){const data=Object.assign({},obj,{ut:serverTimestamp()});delete data.id;setDoc(refOf(c,obj.id),data).catch(werr)}
 function remove(c,id){const p=pend[id];if(p){clearTimeout(p.timer);delete pend[id]}deleteDoc(refOf(c,id)).catch(werr)}
+/* 지울 때는 휴지통(trash)에 한 벌 남긴다. 30일 동안 되살릴 수 있다 */
+function toss(c,obj){const data=Object.assign({},obj);delete data.id;delete data.ut;
+  setDoc(refOf("trash",obj.id),{c:c,data:data,by:ui.name,at:clock(),ut:serverTimestamp()}).catch(werr);remove(c,obj.id)}
+function untoss(c,obj){create(c,obj);deleteDoc(refOf("trash",obj.id)).catch(werr)}
 function shape(c,id,d){
   const base=c==="docs"
     ?{type:"etc",title:"",status:"review",dept:"",program:"",date:"",reason:"",due:"",dueT:"",done:false,cal:false,memo:"",items:[],notes:[],by:"",eby:"",eat:0,ts:0}
@@ -86,12 +92,12 @@ function connect(){
   },err=>{console.error("[검토노트] 알림 불러오기 실패",err)}));
   unsub.push(onSnapshot(collection(db,"rooms",ui.room,"memos"),snap=>{
     S.memos=snap.docs.map(d=>{const o=Object.assign({text:"",by:"",ts:0},d.data(),{id:d.id});if(pend[d.id])Object.assign(o,pend[d.id].patch);return o});
-    memosLoaded=true;renderTabs();if(ui.tab===MEMO)renderList();if($("topRes")&&!$("topRes").hidden)renderTopRes();
+    memosLoaded=true;autoBackup();renderTabs();if(ui.tab===MEMO)renderList();if($("topRes")&&!$("topRes").hidden)renderTopRes();
   },err=>{console.error("[업무 노트] 메모 불러오기 실패",err)}));
   ["docs","events"].forEach(c=>{
     unsub.push(onSnapshot(collection(db,"rooms",ui.room,c),{includeMetadataChanges:true},snap=>{
       S[c]=snap.docs.map(d=>shape(c,d.id,d.data()));
-      const first=!meta[c];meta[c]=snap.metadata;failed=null;setSync();renderAll(true);
+      const first=!meta[c];meta[c]=snap.metadata;failed=null;setSync();renderAll(true);autoBackup();
       if(first&&c==="docs"){tabIntoView();if(DEEP){const d=docOf(DEEP);DEEP="";if(d){ui.tab=d.type;ui.arch=!!d.done;renderTabs();renderList();tabIntoView();openDoc(d.id,false)}}}
     },err=>{console.error("[검토노트] 연결 실패",err);failed=err;setSync();renderAll(true)}));
   });
@@ -248,12 +254,24 @@ function progress(d){
   return '<span class="prog"><span class="ticks" aria-hidden="true">'+t+'</span><span class="pl">수정사항 </span>'+ok+"/"+d.items.length+"</span>";
 }
 function renderList(){
-  if(ui.tab===MEMO){renderMemos();return}
+  if(ui.tab===MEMO){$("filt").hidden=true;$("rows").classList.remove("nodue");renderMemos();return}
   $("rows").classList.remove("memos");$("newBtn").hidden=false;
-  const all=S.docs.filter(d=>d.type===ui.tab);
+  const every=S.docs.filter(d=>d.type===ui.tab),act=every.filter(d=>!d.done),dep=d=>(d.dept||"").trim();
+  const depts=[...new Set(every.map(dep).filter(Boolean))].sort((x,y)=>x.localeCompare(y,"ko"));
+  if(ui.fDept&&loaded("docs")&&depts.indexOf(ui.fDept)<0)ui.fDept="";
+  const inDept=d=>!ui.fDept||dep(d)===ui.fDept,cnt=k=>act.filter(d=>inDept(d)&&(!k||d.status===k)).length;
+  const all=every.filter(d=>inDept(d)&&(d.done||!ui.fSt||d.status===ui.fSt)),on=!!(ui.fSt||ui.fDept);
+  let fh="";
+  if(every.length>1||on){
+    fh='<div class="fst" role="group" aria-label="상태로 걸러 보기">'+[["","전체"]].concat(Object.keys(STATUS).map(k=>[k,STATUS[k]])).map(p=>'<button type="button" data-act="fst" data-k="'+p[0]+'" aria-pressed="'+(ui.fSt===p[0])+'">'+p[1]+" <b>"+cnt(p[0])+"</b></button>").join("")+"</div>"+
+      (depts.length>1||ui.fDept?'<select id="fDeptSel" aria-label="부서로 걸러 보기"'+(ui.fDept?' class="on"':"")+'><option value="">모든 부서</option>'+depts.map(n=>'<option value="'+esc(n)+'"'+(n===ui.fDept?" selected":"")+">"+esc(n)+"</option>").join("")+"</select>":"")+
+      (on?'<button type="button" class="link" data-act="fclear">모두 보기</button>':"");
+  }
+  if($("filt").dataset.h!==fh){$("filt").innerHTML=fh;$("filt").dataset.h=fh}$("filt").hidden=!fh;
   const open=all.filter(d=>!d.done).sort((a,b)=>(b.pin?1:0)-(a.pin?1:0)||(b.date||"").localeCompare(a.date||"")||(b.ts||0)-(a.ts||0));
   const done=all.filter(d=>d.done).sort((a,b)=>(b.date||"").localeCompare(a.date||""));
-  $("paperTitle").innerHTML=esc(typeName(ui.tab))+"<small>진행 중 "+open.length+"건</small>";
+  $("paperTitle").innerHTML=esc(typeName(ui.tab))+"<small>진행 중 "+(on?open.length+" / "+act.length:open.length)+"건</small>";
+  $("rows").classList.toggle("nodue",!open.some(d=>d.due));   /* 마감을 적은 서류가 하나도 없으면 마감 칸을 뺀다 */
   /* 넓은 화면에서는 줄마다 처리일·마감·수정사항·등록·상태를 칸으로 나눠 표처럼 보여 준다 (서류철 폭 기준, CSS @container) */
   let h=open.length?'<li class="rows-head" aria-hidden="true"><span></span><span class="hg"><span>건명</span><span>처리일</span><span>마감</span><span>수정사항</span><span>등록</span><span class="hs">상태</span></span><span class="hp"></span></li>':"";
   const nil=c=>'<span class="nil '+c+'">—</span>';
@@ -268,11 +286,16 @@ function renderList(){
       '<span class="c-who">'+(d.by?whoChip(d.by):'<span class="nil">—</span>')+(ed?"<small>"+esc(ed)+"</small>":"")+"</span>"+
       "</button>"+pinBtn("docs",d.id,d.pin,d.title||"제목 없는 서류")+"</li>";
   });
-  $("rows").innerHTML=h||'<li class="none-yet">'+(loaded("docs")?"진행 중인 서류가 없어요. 새 서류를 눌러 첫 건을 적어 보세요.":"불러오는 중…")+"</li>";
+  $("rows").innerHTML=h||'<li class="none-yet">'+(loaded("docs")?on?"고른 조건에 맞는 진행 중 서류가 없어요.":"진행 중인 서류가 없어요. 새 서류를 눌러 첫 건을 적어 보세요.":"불러오는 중…")+"</li>";
   let a="";
   if(done.length){
     a='<button type="button" class="arch-btn" data-act="arch" aria-expanded="'+ui.arch+'"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 3 4 4-4 4"/></svg>완료 보관 '+done.length+"건</button>";
-    if(ui.arch){a+="<ul>";done.forEach(d=>{a+='<li><button type="button" class="chk on" data-act="undone" data-id="'+d.id+'" aria-label="'+esc(d.title)+' 다시 진행 중으로">'+CHECK+'</button><button type="button" class="t" data-act="open" data-id="'+d.id+'">'+esc(d.title||"제목 없는 서류")+"</button></li>"});a+="</ul>"}
+    if(ui.arch){
+      const ms=[];done.forEach(d=>{const k=(d.date||"").slice(0,7);let g=ms.find(x=>x.k===k);if(!g)ms.push(g={k:k,l:[]});g.l.push(d)});
+      ms.forEach((g,n)=>{const op=g.k in ui.archM?ui.archM[g.k]:n===0;     /* 가장 최근 달만 펼쳐 둔다 */
+        a+='<button type="button" class="arch-m" data-act="archm" data-k="'+esc(g.k)+'" aria-expanded="'+op+'">'+CHEV+(g.k?+g.k.slice(0,4)+"년 "+ +g.k.slice(5,7)+"월":"처리일자 없음")+" <b>"+g.l.length+"건</b></button>";
+        if(op)a+="<ul>"+g.l.map(d=>'<li><button type="button" class="chk on" data-act="undone" data-id="'+d.id+'" aria-label="'+esc(d.title)+' 다시 진행 중으로">'+CHECK+'</button><button type="button" class="t" data-act="open" data-id="'+d.id+'">'+esc(d.title||"제목 없는 서류")+"</button>"+(d.date?'<span class="ad">'+shortDate(d.date)+"</span>":"")+"</li>").join("")+"</ul>"});
+    }
   }
   $("arch").innerHTML=a;$("arch").hidden=!done.length;
 }
@@ -367,7 +390,8 @@ function exportRows(list){
   });
   return rows;
 }
-function eventRows(){return S.events.slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))).map(e=>[e.date,e.title,e.done?"예":"아니오",e.by||""])}
+function memoRows(l){return l.slice().sort((x,y)=>(y.ts||0)-(x.ts||0)).map(m=>[m.ts?ymd(new Date(m.ts)):"",m.text,m.done?"예":"아니오",m.by||""])}
+function eventRows(l){return l.slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))).map(e=>[e.date,e.title,e.done?"예":"아니오",e.by||""])}
 function saveBlob(blob,name){
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;
   document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
@@ -380,12 +404,15 @@ function exportCsv(){
   saveBlob(new Blob([text],{type:"text/csv;charset=utf-8"}),"업무노트_전체_"+TODAY+".csv");
   toast("서류 "+S.docs.length+"건을 CSV로 내려받았어요.");
 }
+function saveBook(docs,events,memos,name){
+  const sheets=[{name:"전체",rows:[EXP_HEAD].concat(exportRows(docs))}];
+  TYPES.forEach(t=>sheets.push({name:t.name,rows:[EXP_HEAD].concat(exportRows(docs.filter(d=>d.type===t.k)))}));
+  sheets.push({name:"일정",rows:[EV_HEAD].concat(eventRows(events))},{name:"메모",rows:[["적은 날","메모","끝냄","작성자"]].concat(memoRows(memos))});
+  saveBlob(xlsxBlob(sheets),name);
+}
 function exportXlsx(){
   if(!S.docs.length&&!S.events.length){toast("내보낼 기록이 아직 없어요.");return}
-  const sheets=[{name:"전체",rows:[EXP_HEAD].concat(exportRows(S.docs))}];
-  TYPES.forEach(t=>sheets.push({name:t.name,rows:[EXP_HEAD].concat(exportRows(S.docs.filter(d=>d.type===t.k)))}));
-  sheets.push({name:"일정",rows:[EV_HEAD].concat(eventRows())});
-  saveBlob(xlsxBlob(sheets),"업무노트_전체_"+TODAY+".xlsx");
+  saveBook(S.docs,S.events,S.memos,"업무노트_전체_"+TODAY+".xlsx");
   toast("서류 "+S.docs.length+"건, 일정 "+S.events.length+"건을 엑셀로 내려받았어요.");
 }
 
@@ -638,10 +665,58 @@ function talkShell(){
 }
 function talkBottom(){const l=$("tkList");if(l)l.scrollTop=l.scrollHeight}
 
+/* ---------- 휴지통 · 자동 백업 ----------
+   지운 서류·일정·메모는 30일 동안 휴지통에 있다. 백업은 일주일에 한 번, 그 주에 처음 연 사람의 화면이 전체를 한 벌 저장한다(최근 8개). */
+const KEEP=30*864e5,WEEK=7*864e5;
+let trashList=null,bkInfo=null,bkTried=false;
+const allTrash=async()=>(await getDocs(collection(db,"rooms",ui.room,"trash"))).docs.map(x=>Object.assign({},x.data(),{id:x.id}));
+async function loadTrash(){
+  const room=ui.room;
+  try{
+    const r=await Promise.all([allTrash(),getDoc(refOf("meta","backup"))]);if(room!==ui.room)return;
+    trashList=r[0].filter(t=>t.data&&clock()-(t.at||0)<KEEP).sort((x,y)=>(y.at||0)-(x.at||0));
+    bkInfo=r[1].exists()?r[1].data():{list:[]};
+  }catch(e){console.error("[업무 노트] 휴지통 불러오기 실패",e);trashList=[];bkInfo=null;toast("불러오지 못했어요. 잠시 뒤 다시 열어 주세요.")}
+  if(ui.trash)renderPanel();
+}
+function trashHtml(){
+  let h='<div class="band neutral"><span>휴지통 · 백업</span><button type="button" data-act="pclose" aria-label="닫기">'+XICON+'</button></div><div class="sheet-body">';
+  if(!trashList)return h+'<p class="empty">불러오는 중…</p></div>';
+  h+='<section class="sr"><h5>휴지통 '+trashList.length+"건</h5>";
+  h+=trashList.length?'<ul class="trl">'+trashList.map(t=>{const d=t.data,nm=t.c==="docs"?d.title||"제목 없는 서류":t.c==="events"?d.title:d.text;
+    return '<li><span class="t">'+esc(String(nm||"").slice(0,120))+"<small>"+esc([t.c==="docs"?typeName(d.type):t.c==="events"?"일정 "+(d.date?shortDate(d.date):""):"메모",(t.by||"이름 없는 팀원")+"님이 "+stampText(t.at)+" 삭제"].join(" · "))+'</small></span><button type="button" class="ghost" data-act="trback" data-id="'+esc(t.id)+'">되살리기</button></li>'}).join("")+"</ul>":'<p class="hint">비어 있어요.</p>';
+  h+='<p class="hint">지운 지 30일이 지나면 사라져요.</p></section><section class="sr"><h5>자동 백업</h5>';
+  const l=(bkInfo&&bkInfo.list||[]).slice().reverse();
+  h+=l.length?'<ul class="trl">'+l.map(k=>'<li><span class="t">'+esc(longDate(k.d))+"<small>서류 "+(+k.docs)+" · 일정 "+(+k.events)+" · 메모 "+(+k.memos)+'</small></span><button type="button" class="ghost" data-act="bkget" data-k="'+esc(k.d)+'">엑셀로 받기</button></li>').join("")+"</ul>":'<p class="hint">아직 백업이 없어요.</p>';
+  return h+'<p class="hint">일주일에 한 번 저절로 저장하고 최근 8개를 남겨요. 백업은 사이트와 같은 저장소에 있으니, 중요한 때는 엑셀로도 받아 두세요.</p></section></div>';
+}
+async function autoBackup(){
+  if(bkTried||!memosLoaded||!meta.docs||!meta.events||meta.docs.fromCache||meta.events.fromCache||!S.docs.length)return;
+  bkTried=true;const room=ui.room,ref=(c,id)=>doc(db,"rooms",room,c,id);
+  try{
+    const m=await getDoc(ref("meta","backup")),info=m.exists()?m.data():{list:[]};
+    if(clock()-(info.last||0)<WEEK||room!==ui.room)return;
+    const clean=l=>l.map(o=>{const c=Object.assign({},o);delete c.ut;return c}),d=TODAY;
+    const txt=JSON.stringify({docs:clean(S.docs),events:clean(S.events),memos:clean(S.memos)}),parts=Math.ceil(txt.length/250000);
+    const n={d:d,parts:parts,docs:S.docs.length,events:S.events.length,memos:S.memos.length};
+    for(let i=0;i<parts;i++)await setDoc(ref("backup",d+"-"+i),{t:txt.slice(i*250000,(i+1)*250000)});
+    const list=(info.list||[]).filter(k=>k.d!==d).concat([n]),old=list.slice(0,-8);
+    await setDoc(ref("meta","backup"),{last:clock(),list:list.slice(-8)});
+    for(const k of old)for(let i=0;i<k.parts;i++)await deleteDoc(ref("backup",k.d+"-"+i));
+    if(room===ui.room)for(const t of await allTrash())if(clock()-(t.at||0)>=KEEP)await deleteDoc(ref("trash",t.id));
+  }catch(e){console.error("[업무 노트] 자동 백업 실패",e)}
+}
+async function getBackup(d){
+  const k=(bkInfo&&bkInfo.list||[]).find(x=>x.d===d);if(!k)return;let t="";
+  for(let i=0;i<k.parts;i++){const s=await getDoc(refOf("backup",d+"-"+i));if(!s.exists())throw new Error("백업 조각 없음");t+=s.data().t}
+  const o=JSON.parse(t);saveBook(o.docs.map(x=>shape("docs","_",x)),o.events,o.memos,"업무노트_백업_"+d+".xlsx");toast("백업을 엑셀로 내려받았어요.");
+}
+
 /* ---------- 메뉴 (꾸미기 · 주소 복사 · 내보내기) ---------- */
 const MSVG=d=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+"</svg>";
 const MI={look:MSVG('<path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-1 2-2 0-1.5 1-2 2.5-2H18a3 3 0 0 0 3-3c0-4.4-4-9-9-9z"/><circle cx="7.5" cy="11.5" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="15" cy="8" r="1"/>'),
   share:MSVG('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'),
+  trash:MSVG('<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/>'),
   stat:MSVG('<path d="M5 20V10M12 20V4M19 20v-7"/>'),
   down:MSVG('<path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 19.5h14"/>')};
 function menuHtml(){
@@ -651,9 +726,10 @@ function menuHtml(){
     it("share",MI.share,"주소 복사","팀원에게 보낼 사이트 주소를 복사해요")+
     it("stats",MI.stat,"자주 틀리는 항목","검토 사항을 묶어 많이 나온 순서로 봐요")+
     it("export",MI.down,"엑셀로 내보내기","모든 서류와 일정을 xlsx 파일로 받아요")+
-    it("exportcsv",MI.down,"CSV로 내보내기","모든 서류를 CSV 파일로 받아요")+"</ul></div>";
+    it("exportcsv",MI.down,"CSV로 내보내기","모든 서류를 CSV 파일로 받아요")+
+    it("trash",MI.trash,"휴지통 · 백업","지운 것을 되살리거나 지난 백업을 받아요")+"</ul></div>";
 }
-function panelOn(){return ui.people||ui.feed||ui.search||ui.talk||ui.menu||ui.stats}
+function panelOn(){return ui.people||ui.feed||ui.search||ui.talk||ui.menu||ui.stats||ui.trash}
 
 /* ---------- 자주 틀리는 항목: 검토 사항을 낱말로 묶어 많이 나온 순서로 보여 준다 ---------- */
 const CATS=[
@@ -702,20 +778,20 @@ function statsHtml(){
 
 let panelMode="";
 function renderPanel(){
-  const sc=$("pscrim"),mode=ui.menu?"menu":ui.stats?"stats":ui.search?"search":ui.talk?"talk":ui.feed?"feed":ui.people?"people":"";
+  const sc=$("pscrim"),mode=ui.menu?"menu":ui.trash?"trash":ui.stats?"stats":ui.search?"search":ui.talk?"talk":ui.feed?"feed":ui.people?"people":"";
   sc.classList.toggle("attop",mode==="search"||mode==="talk"||mode==="menu");$("psheet").classList.toggle("tkbox",mode==="talk");
   if(!mode){panelMode="";sc.hidden=true;if(!ui.open)document.documentElement.style.overflow="";return}
   if(mode==="search"&&panelMode==="search"&&$("srRes")){$("srRes").innerHTML=searchHtml();return}   /* 입력칸은 그대로 두고 결과만 바꾼다 */
   if(mode==="talk"&&panelMode==="talk"&&$("tkList")){const l=$("tkList"),near=l.scrollHeight-l.scrollTop-l.clientHeight<60;l.innerHTML=talkHtml();if(near)talkBottom();return}
   const b0=$("psheet").querySelector(".sheet-body"),top0=panelMode===mode&&b0?b0.scrollTop:0;
   panelMode=mode;
-  $("psheet").innerHTML=mode==="menu"?menuHtml():mode==="stats"?statsHtml():mode==="search"?searchShell():mode==="talk"?talkShell():mode==="feed"?feedHtml():peopleHtml();
-  $("psheet").setAttribute("aria-label",mode==="menu"?"메뉴":mode==="stats"?"자주 틀리는 항목":mode==="search"?"검색":mode==="talk"?"팀 대화":mode==="feed"?"알림":"사람별 진행 업무");
+  $("psheet").innerHTML=mode==="menu"?menuHtml():mode==="trash"?trashHtml():mode==="stats"?statsHtml():mode==="search"?searchShell():mode==="talk"?talkShell():mode==="feed"?feedHtml():peopleHtml();
+  $("psheet").setAttribute("aria-label",mode==="menu"?"메뉴":mode==="trash"?"휴지통과 백업":mode==="stats"?"자주 틀리는 항목":mode==="search"?"검색":mode==="talk"?"팀 대화":mode==="feed"?"알림":"사람별 진행 업무");
   sc.hidden=false;document.documentElement.style.overflow="hidden";
   const b1=$("psheet").querySelector(".sheet-body");if(b1&&top0)b1.scrollTop=top0;
   if(mode==="talk")talkBottom();
 }
-function closePanel(){if(ui.feed)markSeen();ui.feed=false;ui.people=false;ui.search=false;ui.talk=false;ui.tq="";ui.menu=false;ui.stats=false;renderPanel()}
+function closePanel(){if(ui.feed)markSeen();ui.feed=false;ui.people=false;ui.search=false;ui.talk=false;ui.tq="";ui.menu=false;ui.stats=false;ui.trash=false;renderPanel()}
 function nameHint(){if(ui.name||ui.hinted)return;ui.hinted=true;toast("이름을 저장하면 누가 등록했는지 표시돼요. 메뉴의 꾸미기에서 정할 수 있어요.")}
 
 function renderAll(fromRemote){
@@ -786,14 +862,14 @@ function tabIntoView(){
   if(a.left<c.left)t.scrollLeft-=c.left-a.left+8;else if(a.right>c.right)t.scrollLeft+=a.right-c.right+8;
 }
 function enter(code){
-  ui.room=code;ui.open=null;ui.leaveAsk=false;
+  ui.room=code;bkTried=false;memosLoaded=false;ui.open=null;ui.leaveAsk=false;
   if(location.hash)history.replaceState(null,"",location.pathname+location.search);
   $("gate").hidden=true;$("main").hidden=false;$("note").hidden=false;$("topBtns").hidden=false;$("leaveBtn").textContent="이 기기에서 나가기";
   document.querySelectorAll(".top .ib,#sync,#boardLink,#topQw").forEach(e=>{e.hidden=false});
   renderName();connect();renderAll();tabIntoView();moveOld();
 }
 function showGate(){
-  unsub.forEach(f=>f());unsub=[];ui.room="";S.docs=[];S.events=[];S.log=[];ui.people=false;ui.feed=false;ui.search=false;ui.talk=false;ui.menu=false;ui.stats=false;S.talk=[];ui.q="";panelMode="";$("pscrim").hidden=true;renderBell();
+  unsub.forEach(f=>f());unsub=[];ui.room="";S.docs=[];S.events=[];S.log=[];ui.people=false;ui.feed=false;ui.search=false;ui.talk=false;ui.menu=false;ui.stats=false;ui.trash=false;trashList=bkInfo=null;S.talk=[];ui.q="";panelMode="";$("pscrim").hidden=true;renderBell();
   $("topBtns").hidden=true;$("gate").hidden=false;$("main").hidden=true;$("note").hidden=true;$("nameBar").hidden=true;$("failBar").hidden=true;
   document.querySelectorAll(".top .ib,#sync,#boardLink,#topQw").forEach(e=>{e.hidden=true});S.memos=[];memosLoaded=false;closeTopRes(true);
   $("dock").hidden=true;document.body.classList.remove("docked");
@@ -839,8 +915,8 @@ document.addEventListener("click",e=>{
       break;
     case "pclose":closePanel();break;
     case "qclear":closeTopRes(true);$("topQ").focus();break;
-    case "gomemo":closeTopRes();closePanel();ui.tab=MEMO;lsSet(KEY+"-tab",MEMO);renderTabs();renderMemos(true);x=$("rows").querySelector('[data-memo="'+id+'"]');if(x){x.closest("li").scrollIntoView({block:"center"});x.focus()}break;
-    case "memorm":x=S.memos.find(m=>m.id===id);if(x){const keep=Object.assign({},x);S.memos=S.memos.filter(m=>m.id!==id);remove("memos",id);renderTabs();renderMemos(true);toast("메모를 지웠어요.",()=>{create("memos",keep)})}break;
+    case "gomemo":closeTopRes();closePanel();ui.tab=MEMO;lsSet(KEY+"-tab",MEMO);renderTabs();renderList();renderMemos(true);x=$("rows").querySelector('[data-memo="'+id+'"]');if(x){x.closest("li").scrollIntoView({block:"center"});x.focus()}break;
+    case "memorm":x=S.memos.find(m=>m.id===id);if(x){const keep=Object.assign({},x);S.memos=S.memos.filter(m=>m.id!==id);toss("memos",keep);renderTabs();renderMemos(true);toast("메모를 지웠어요.",()=>{untoss("memos",keep)})}break;
     case "goto":closePanel();closeTopRes();x=b.dataset.d;if(/^\d{4}-\d{2}-\d{2}$/.test(x)){ui.sel=x;ui.month=x.slice(0,7);ui.doneEv=false;renderCal();renderDay();document.querySelector(".cal").scrollIntoView({block:"start"})}break;
     case "leave":
       if(!ui.leaveAsk){ui.leaveAsk=true;b.textContent="한 번 더 누르면 나가요. 다시 들어올 때 팀 암호가 필요해요";break}
@@ -853,10 +929,16 @@ document.addEventListener("click",e=>{
     case "pick":ui.sel=b.dataset.d;ui.month=ui.sel.slice(0,7);ui.doneEv=false;renderCal();renderDay();break;
     case "evdone":ev=S.events.find(v=>v.id===id);if(ev){ev.done=true;patch("events",id,{done:true});logEv("evdone",ev);renderCal();renderDay();toast("일정을 완료로 표시했어요.",()=>{patch("events",id,{done:false})})}break;
     case "evundo":ev=S.events.find(v=>v.id===id);if(ev){ev.done=false;patch("events",id,{done:false});renderCal();renderDay()}break;
-    case "evdel":ev=S.events.find(v=>v.id===id);if(ev){S.events=S.events.filter(v=>v.id!==id);remove("events",id);logEv("evdel",ev);renderCal();renderDay();toast("일정을 삭제했어요.",()=>{create("events",ev)})}break;
+    case "evdel":ev=S.events.find(v=>v.id===id);if(ev){S.events=S.events.filter(v=>v.id!==id);toss("events",ev);logEv("evdel",ev);renderCal();renderDay();toast("일정을 삭제했어요.",()=>{untoss("events",ev)})}break;
     case "toggledone":ui.doneEv=!ui.doneEv;renderDay();break;
-    case "tab":ui.tab=b.dataset.k;ui.arch=false;lsSet(KEY+"-tab",ui.tab);renderTabs();renderList();
+    case "tab":ui.tab=b.dataset.k;ui.arch=false;ui.fSt=ui.fDept="";ui.archM={};lsSet(KEY+"-tab",ui.tab);renderTabs();renderList();
       tabIntoView();break;
+    case "fst":ui.fSt=b.dataset.k;renderList();x=$("filt").querySelector('[data-act="fst"][aria-pressed="true"]');if(x)x.focus();break;
+    case "fclear":ui.fSt=ui.fDept="";renderList();break;
+    case "archm":x=b.dataset.k;ui.archM[x]=b.getAttribute("aria-expanded")!=="true";renderList();x=[...$("arch").querySelectorAll(".arch-m")].find(n=>n.dataset.k===b.dataset.k);if(x)x.focus();break;
+    case "trash":ui.menu=false;ui.trash=true;trashList=null;renderPanel();loadTrash();break;
+    case "trback":x=(trashList||[]).find(t=>t.id===id);if(x){untoss(x.c,Object.assign({},x.data,{id:x.id}));trashList=trashList.filter(t=>t!==x);renderPanel();toast("되살렸어요.")}break;
+    case "bkget":b.disabled=true;getBackup(b.dataset.k).catch(e=>{console.error(e);toast("백업을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.")}).then(()=>{b.disabled=false});break;
     case "arch":ui.arch=!ui.arch;renderList();break;
     case "new":d={id:uid(),type:ui.tab,title:"",status:"review",dept:"",program:"",date:TODAY,due:"",dueT:"",reason:"",done:false,cal:false,memo:"",items:[],notes:[],by:ui.name,ts:clock()};S.docs.push(d);create("docs",d);renderAll();openDoc(d.id,true);nameHint();break;
     case "open":if(ui.feed)closePanel();closeTopRes();openDoc(id,false);break;
@@ -865,9 +947,9 @@ document.addEventListener("click",e=>{
       if(!d.title.trim()){renderSheet();toast("문서 번호와 건명을 적어 주세요.");x=$("fTitle");if(x)x.focus();break}
       closeDoc();toast("등록했어요.");break;
     case "done":d=docOf(id);if(d){if(ui.open===id){commitDrafts(d);if(ui.isNew){ui.isNew=false;logDoc("new",d)}}d.done=true;patch("docs",id,{done:true});logDoc("done",d);ui.open=null;renderAll();toast("완료 보관으로 옮겼어요.",()=>{patch("docs",id,{done:false})})}break;
-    case "pin":{const c=b.dataset.c||"docs",o=c==="docs"?docOf(id):S[c].find(v=>v.id===id);if(o){o.pin=!o.pin;updateDoc(refOf(c,id),{pin:o.pin}).catch(werr);
+    case "pin":{const c=b.dataset.c||"docs",o=c==="docs"?docOf(id):S[c].find(v=>v.id===id);if(o){o.pin=!o.pin;save(c,id,{pin:o.pin});
       if(c==="events")renderDay();else if(c==="memos")renderMemos(true);else renderList();x=document.querySelector('.pin[data-c="'+c+'"][data-id="'+id+'"]');if(x)x.focus()}}break;
-    case "memotick":x=S.memos.find(m=>m.id===id);if(x){x.done=!x.done;updateDoc(refOf("memos",id),{done:x.done}).catch(werr);renderMemos(true);x=$("rows").querySelector('[data-act="memotick"][data-id="'+id+'"]');if(x)x.focus()}break;
+    case "memotick":x=S.memos.find(m=>m.id===id);if(x){x.done=!x.done;save("memos",id,{done:x.done});renderMemos(true);x=$("rows").querySelector('[data-act="memotick"][data-id="'+id+'"]');if(x)x.focus()}break;
     case "undone":d=docOf(id);if(d){d.done=false;patch("docs",id,{done:false});logDoc("undone",d);renderAll()}break;
     case "status":d=docOf(ui.open);if(d&&d.status!==b.dataset.k){d.status=b.dataset.k;patch("docs",d.id,{status:d.status});logDoc("status",d,{st:d.status});renderAll()}break;
     case "cal":d=docOf(ui.open);if(d){d.cal=!d.cal;patch("docs",d.id,{cal:d.cal});logDoc("edit",d);renderAll();x=$("sheet").querySelector('[data-act="cal"]');if(x)x.focus()}break;
@@ -877,7 +959,7 @@ document.addEventListener("click",e=>{
     case "memodel":d=docOf(ui.open);if(d){d.memo="";patch("docs",d.id,{memo:""});logDoc("edit",d);renderAll()}break;
     case "del":ui.confirmDel=true;renderSheet();break;
     case "delno":ui.confirmDel=false;renderSheet();break;
-    case "delyes":d=docOf(ui.open);if(d){S.docs=S.docs.filter(v=>v!==d);remove("docs",d.id);logDoc("del",d);ui.open=null;renderAll();toast("서류를 삭제했어요.",()=>{create("docs",d)})}break;
+    case "delyes":d=docOf(ui.open);if(d){S.docs=S.docs.filter(v=>v!==d);toss("docs",d);logDoc("del",d);ui.open=null;renderAll();toast("서류를 삭제했어요.",()=>{untoss("docs",d)})}break;
     case "export":exportXlsx();if(ui.menu)closePanel();break;
     case "exportcsv":exportCsv();if(ui.menu)closePanel();break;
     case "look":if(ui.menu)closePanel();x=$("dock");x.hidden=!x.hidden;document.body.classList.toggle("docked",!x.hidden);break;
@@ -912,6 +994,7 @@ document.addEventListener("input",e=>{
   d[f]=t.value;patchLater("docs",d.id,{[f]:t.value});logDoc("edit",d);renderCal();renderDay();renderTabs();renderList();
   if(f==="due"||f==="date"){const hn=$("calHint");if(hn)hn.textContent=calHint(d)}
 });
+document.addEventListener("change",e=>{if(e.target.id==="fDeptSel"){ui.fDept=e.target.value;renderList();const s=$("fDeptSel");if(s)s.focus()}});
 document.addEventListener("focusout",e=>{const ds=e.target.dataset||{};if(ds.it||ds.note)editLine(e.target,true);
   if(ds.memo){const m=S.memos.find(x=>x.id===ds.memo);if(m&&!m.text.trim()){S.memos=S.memos.filter(x=>x!==m);remove("memos",m.id);renderTabs()}else flush(ds.memo);setTimeout(()=>{if(ui.tab===MEMO)renderMemos()},0)}});
 document.addEventListener("focusin",e=>{if(e.target.id==="topQ"&&ui.q.trim())renderTopRes()});

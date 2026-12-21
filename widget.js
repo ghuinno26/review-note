@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getFirestore, collection, doc, onSnapshot, getDoc, setDoc, updateDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, collection, doc, onSnapshot, getDoc, setDoc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 /* 업무 노트 위젯: 사이트와 같은 저장소를 실시간으로 본다.
    앞으로 2주의 일정과 '달력에 표시'한 서류를 날짜별로 보여 주고, 여기서 일정을 적거나 완료로 표시하면 사이트에도 바로 반영된다.
@@ -150,15 +150,15 @@ function addEvent(e) {
   if (!ui.name) { showGate("일정을 적으려면 이름이 필요해요."); return; }
   const ev = { date, title: v.slice(0, 80), done: false, by: ui.name, ts: clock() }, id = uid();
   S.events.push(Object.assign({ id }, ev)); render();
-  setDoc(doc(db, "rooms", ui.room, "events", id), ev).then(() => log("ev", { ref: id, title: ev.title, date })).catch(err => { console.error(err); toast("저장하지 못했어요. 인터넷 연결을 확인해 주세요."); });
+  setDoc(doc(db, "rooms", ui.room, "events", id), Object.assign({ ut: serverTimestamp() }, ev)).then(() => log("ev", { ref: id, title: ev.title, date })).catch(err => { console.error(err); toast("저장하지 못했어요. 인터넷 연결을 확인해 주세요."); });
   t.value = ""; t.focus();
   if (date > addDays(TODAY, DAYS - 1)) toast((parse(date).getMonth() + 1) + "." + parse(date).getDate() + " 일정으로 적었어요. 2주 뒤라 사이트 달력에서 보여요.");
 }
 function markDone(id) {
   const e = S.events.find(x => x.id === id); if (!e) return;
   e.done = true; render();
-  updateDoc(doc(db, "rooms", ui.room, "events", id), { done: true }).then(() => log("evdone", { ref: id, title: e.title || "", date: e.date || "" })).catch(err => console.error(err));
-  toast("완료로 표시했어요.", () => { e.done = false; render(); updateDoc(doc(db, "rooms", ui.room, "events", id), { done: false }).catch(() => {}); });
+  updateDoc(doc(db, "rooms", ui.room, "events", id), { done: true, ut: serverTimestamp() }).then(() => log("evdone", { ref: id, title: e.title || "", date: e.date || "" })).catch(err => console.error(err));
+  toast("완료로 표시했어요.", () => { e.done = false; render(); updateDoc(doc(db, "rooms", ui.room, "events", id), { done: false, ut: serverTimestamp() }).catch(() => {}); });
 }
 let toastT = 0;
 function toast(msg, undo) {
