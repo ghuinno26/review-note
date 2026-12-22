@@ -467,7 +467,10 @@ window.__look={P:P,F:F,cur:look,apply:apply};
 .s3 button{height:30px;padding:0 9px;border-radius:7px;font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap}.s3 button:hover{color:var(--ink)}
 .s3 .ok[aria-pressed="true"]{background:var(--ok);color:var(--on-ok)}.s3 .re[aria-pressed="true"]{background:var(--s-return);color:var(--s-return-ink)}.s3 .no[aria-pressed="true"]{background:var(--paper);color:var(--ink);box-shadow:0 1px 3px rgba(48,66,130,.18)}
 .ck .mb,.ck .x{flex:none;width:28px;height:30px;display:grid;place-items:center;border-radius:8px;color:var(--muted);opacity:.65}.ck .mb svg{width:15px;height:15px}.ck .mb.has{color:var(--accent);opacity:1}.ck .mb:hover,.ck .x:hover{background:var(--bg);opacity:1}
-.ckmemo{width:calc(100% - 6px);height:34px;margin-top:5px;padding:0 10px;border:0;border-radius:8px;background:var(--stick);color:var(--stick-ink);font-size:13px}
+.ckmw{display:flex;gap:6px;margin:5px 6px 0 0}.ckmw .btn{flex:none;height:34px;padding:0 14px;font-size:13px;border-radius:8px}
+.ckmt{display:flex;align-items:flex-start;gap:10px;width:calc(100% - 6px);margin-top:5px;padding:7px 10px;border:0;border-radius:8px;background:var(--stick);color:var(--stick-ink);font:inherit;font-size:13px;line-height:1.45;text-align:left;cursor:pointer}
+.ckmt span{flex:1;min-width:0;overflow-wrap:anywhere}.ckmt small{flex:none;font-size:12px;text-decoration:underline;text-underline-offset:3px;opacity:.75}
+.ckmemo{flex:1;min-width:0;height:34px;padding:0 10px;border:0;border-radius:8px;background:var(--stick);color:var(--stick-ink);font-size:13px}
 .ck .x svg{width:15px;height:15px}.ck .x[aria-pressed="true"]{color:var(--accent);opacity:1}
 .ck .own{font-style:normal;font-size:11px;font-weight:600;padding:2px 6px;border-radius:5px;background:var(--accent-soft);color:var(--accent);display:inline-block;text-decoration:none}
 .ck-h .cka{height:30px;padding:0 10px;font-size:12.5px;border-radius:9px}.ckdel{font-size:12px;padding:2px 0 4px}
@@ -666,6 +669,6 @@ mark{background:var(--s-again);color:var(--s-again-ink);border-radius:3px;paddin
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script type="module" src="app.js?v=36"></script>
+<script type="module" src="app.js?v=37"></script>
 </body>
 </html>

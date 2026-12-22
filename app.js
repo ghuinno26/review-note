@@ -359,6 +359,18 @@ function ckSetCat(d,cat){
   const items=d.items.map(t=>{const o=t.ck&&old.find(x=>x.id===t.ck);if(!o)return t;const k=Object.keys(ck).find(k=>ck[k].n===o.n),n=Object.assign({},t);if(k)n.ck=k;else delete n.ck;return n});
   d.ck=ck;d.ckCat=cat;d.items=items;patch("docs",d.id,{ck:ck,ckCat:cat,items:items});
 }
+/* 메모 등록: 적은 내용을 확정해 글로 보여 준다. 이미 검토 사항에 넣은 줄은 (손으로 고치지 않았으면) 그 글도 같이 바꾼다 */
+function ckText(r){return r.n+(r.m?": "+r.m:" 재검토")}
+function ckMemoOk(id){
+  const d=docOf(ui.open),n=$("sheet").querySelector('[data-ck="'+id+'"]');if(!d||!n||!(d.ck||{})[id])return;
+  const v=n.value.trim();if(!v&&d.ck[id].s==="re"&&!d.ck[id].m){n.focus();return}
+  const q=ckPut(d,id,{m:v}),t=ckText(d.ck[id]);let sent=false;
+  const items=d.items.map(i=>{if(i.ck!==id||i.text===t||(i.text!==i.ct&&i.text!==d.ck[id].n+" 재검토"))return i;sent=true;return Object.assign({},i,{text:t,ct:t})});
+  if(sent){d.items=items;q.items=items}
+  ckOpen.delete(id);patch("docs",d.id,q);logDoc("edit",d);renderAll();
+  toast(!v?"메모를 비웠어요.":sent?"메모를 등록하고 검토 사항도 같이 고쳤어요.":"메모를 등록했어요.");
+  const b=$("sheet").querySelector('.ckmt[data-id="'+id+'"]')||$("sheet").querySelector('.mb[data-id="'+id+'"]');if(b)b.focus();
+}
 function ckAdd(d,v){v=String(v||"").trim();if(!v)return;const o=ckRows(d).reduce((m,r)=>Math.max(m,r.o||0),0)+1;patch("docs",d.id,ckPut(d,"u"+uid(),{n:v.slice(0,60),o:o,own:true}));logDoc("edit",d)}
 function ckCats(cur){return '<div class="cats" role="group" aria-label="비목 고르기">'+Object.keys(CKT).map(k=>'<button type="button" data-act="ckcat" data-k="'+k+'" aria-pressed="'+(k===cur)+'">'+k+"</button>").join("")+"</div>"}
 function ckHtml(d){
@@ -369,7 +381,8 @@ function ckHtml(d){
     h+='<li class="'+(r.s||"")+'"><div class="ck-r"><span class="nm">'+esc(r.n)+(r.own?' <em class="own">추가</em>':"")+(t?"<small>"+esc(t)+"</small>":"")+'</span><span class="s3" role="group" aria-label="'+esc(r.n)+' 상태">'+
       Object.keys(CKS).map(k=>'<button type="button" class="'+k+'" data-act="cks" data-id="'+id+'" data-k="'+k+'" aria-pressed="'+(r.s===k)+'">'+CKS[k]+"</button>").join("")+
       '</span><button type="button" class="mb'+(r.m?" has":"")+'" data-act="ckm" data-id="'+id+'" title="메모" aria-label="'+esc(r.n)+' 메모">'+MEMOIC+'</button><button type="button" class="x" data-act="ckx" data-id="'+id+'" aria-pressed="'+(r.s==="no")+'" title="'+(r.s==="no"?"다시 살리기":"취소선 긋기 (해당 없음)")+'" aria-label="'+esc(r.n)+(r.s==="no"?" 다시 살리기":" 취소선 긋기")+'">'+(r.s==="no"?BACKIC:XICON)+"</button></div>"+
-      (r.m||r.s==="re"||ckOpen.has(r.id)?'<input type="text" class="ckmemo" data-ck="'+id+'" value="'+esc(r.m||"")+'" maxlength="200" placeholder="무엇을 다시 봐야 하는지 적기" aria-label="'+esc(r.n)+' 메모">':"")+(r.own&&r.s==="no"?'<button type="button" class="link ckdel" data-act="ckdel" data-id="'+id+'">직접 추가한 서류예요. 목록에서 완전히 지우기</button>':"")+"</li>"});
+      (ckOpen.has(r.id)||(r.s==="re"&&!r.m)?'<div class="ckmw"><input type="text" class="ckmemo" data-ck="'+id+'" value="'+esc(r.m||"")+'" maxlength="200" placeholder="무엇을 다시 봐야 하는지 적기" aria-label="'+esc(r.n)+' 메모"><button type="button" class="btn" data-act="ckmok" data-id="'+id+'">등록</button></div>':
+        r.m?'<button type="button" class="ckmt" data-act="ckm" data-id="'+id+'" title="눌러서 고치기"><span>'+esc(r.m)+'</span><small>고치기</small></button>':"")+(r.own&&r.s==="no"?'<button type="button" class="link ckdel" data-act="ckdel" data-id="'+id+'">직접 추가한 서류예요. 목록에서 완전히 지우기</button>':"")+"</li>"});
   return h+'</ul><form class="ck-f" id="ckForm" autocomplete="off"><input type="text" id="ckNew" maxlength="60" placeholder="더 필요한 증빙서류 이름 적기" aria-label="추가할 서류 이름"><button type="submit" class="ghost">추가</button>'+
     (re?'<button type="button" class="ghost send" data-act="cksend"'+(n?"":" disabled")+">"+(n?"재검토 "+n+"건 검토 사항에 넣기":"검토 사항에 모두 넣음")+"</button>":"")+"</form></div>";
 }
@@ -1038,8 +1051,9 @@ document.addEventListener("click",e=>{
     case "ckx":d=docOf(ui.open);x=d&&(d.ck||{})[id];if(x){const s=x.x||x.s==="no"?"":"no";patch("docs",d.id,ckPut(d,id,Object.assign({s:s},x.x?{x:false}:{})));logDoc("edit",d);renderAll();
       x=$("sheet").querySelector('[data-act="ckx"][data-id="'+id+'"]');if(x)x.focus()}break;
     case "ckdel":d=docOf(ui.open);x=d&&(d.ck||{})[id];if(x&&x.own){const did=d.id;patch("docs",did,ckPut(d,id,{del:true}));logDoc("edit",d);renderAll();toast("'"+x.n+"' 줄을 지웠어요.",()=>{const n=docOf(did);if(n){patch("docs",did,ckPut(n,id,{del:false}));renderAll()}})}break;
+    case "ckmok":ckMemoOk(id);break;
     case "ckadd":x=$("ckNew");if(x){x.scrollIntoView({block:"center"});x.focus()}break;
-    case "cksend":d=docOf(ui.open);if(d){const l=ckUnsent(d);if(!l.length)break;d.items=d.items.concat(l.map(r=>({id:uid(),sec:"first",text:r.n+(r.m?": "+r.m:" 재검토"),by:ui.name,ok:false,ck:r.id})));patch("docs",d.id,{items:d.items});logDoc("item",d);renderAll();toast("검토 사항에 "+l.length+"건을 넣었어요.")}break;
+    case "cksend":d=docOf(ui.open);if(d){const l=ckUnsent(d);if(!l.length)break;d.items=d.items.concat(l.map(r=>({id:uid(),sec:"first",text:ckText(r),ct:ckText(r),by:ui.name,ok:false,ck:r.id})));patch("docs",d.id,{items:d.items});logDoc("item",d);renderAll();toast("검토 사항에 "+l.length+"건을 넣었어요.")}break;
     case "dept":pickDept(b.dataset.k);$("fDept").focus();hideDepts();break;
     case "fst":ui.fSt=b.dataset.k;renderList();x=$("filt").querySelector('[data-act="fst"][aria-pressed="true"]');if(x)x.focus();break;
     case "fclear":ui.fSt=ui.fDept="";renderList();break;
@@ -1097,7 +1111,7 @@ document.addEventListener("input",e=>{
   if(t.id==="srInput"){ui.q=t.value;const r=$("srRes");if(r){r.innerHTML=searchHtml();r.scrollTop=0}return}
   if(t.tagName==="TEXTAREA"&&$("sheet").contains(t))fit(t);
   if(ds.it||ds.note){editLine(t,false);return}
-  if(ds.ck){const d=docOf(ui.open);if(d&&(d.ck||{})[ds.ck]){patchLater("docs",d.id,ckPut(d,ds.ck,{m:t.value}));logDoc("edit",d)}return}
+  if(ds.ck){ckOpen.add(ds.ck);const d=docOf(ui.open);if(d&&(d.ck||{})[ds.ck]){patchLater("docs",d.id,ckPut(d,ds.ck,{m:t.value}));logDoc("edit",d)}return}
   const f=ds.f;if(!f)return;
   const d=docOf(ui.open);if(!d)return;
   d[f]=t.value;patchLater("docs",d.id,{[f]:t.value});logDoc("edit",d);renderCal();renderDay();renderTabs();renderList();
@@ -1132,6 +1146,7 @@ document.addEventListener("submit",e=>{
   }
 });
 document.addEventListener("keydown",e=>{
+  if(e.key==="Enter"&&!e.isComposing&&e.target.dataset&&e.target.dataset.ck){e.preventDefault();ckMemoOk(e.target.dataset.ck);return}
   if(e.target.id==="fDept"&&!e.isComposing){
     if(e.key==="Enter"){e.preventDefault();const t=deptParts().last,h=t&&!DEPTS.includes(t)?deptHits(t):[];if(h.length)pickDept(h[0]);else hideDepts();return}
     if(e.key==="Escape"&&!$("dpick").hidden){hideDepts();return}
