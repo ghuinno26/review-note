@@ -572,6 +572,10 @@ function peopleHtml(){
 
 /* ---------- 알림 창 ---------- */
 const FEED={"new":"서류를 등록했어요",edit:"서류를 고쳤어요",item:"검토 사항을 추가했어요",note:"메모를 남겼어요",done:"완료로 표시했어요",undone:"다시 진행 중으로 돌렸어요",del:"서류를 삭제했어요",ev:"일정을 등록했어요",evdone:"일정을 완료로 표시했어요",evdel:"일정을 삭제했어요",talk:"팀 대화에 글을 남겼어요"};
+/* 읽음은 알림마다 따로 기억한다(기기별). '모두 읽음'을 누르면 그때까지의 알림을 한 번에 읽은 것으로 한다 */
+const readIds=new Set(String(lsGet(KEY+"-read")||"").split(",").filter(Boolean));
+function unread(l){return l.ts>seen&&!readIds.has(l.id)}
+function markRead(id){readIds.add(id);const live=new Set(S.log.map(l=>l.id));[...readIds].forEach(i=>{if(!live.has(i))readIds.delete(i)});lsSet(KEY+"-read",[...readIds].join(","));renderBell()}
 function others(){return S.log.filter(l=>l.dev!==DEV)}
 function ro(w){const c=w.charCodeAt(w.length-1)-0xAC00;if(!(c>=0&&c<11172))return "(으)로";const j=c%28;return j===0||j===8?"로":"으로"}
 function feedTime(ms){
@@ -582,26 +586,26 @@ function feedTime(ms){
   return (t.getMonth()+1)+"."+t.getDate()+" "+hm;
 }
 function feedHtml(){
-  const list=others();
-  let h='<div class="band neutral"><span>알림</span>'+(list.some(l=>l.ts>seen)?'<button type="button" class="mark" data-act="readall">모두 읽음</button>':"")+'<button type="button" data-act="pclose" aria-label="닫기">'+XICON+'</button></div><div class="sheet-body">';
+  const list=others(),nu=list.filter(unread).length;
+  let h='<div class="band neutral"><span>알림'+(nu?" · 안 읽음 "+nu:"")+'</span>'+(nu?'<button type="button" class="mark" data-act="readall">모두 읽음</button>':"")+'<button type="button" data-act="pclose" aria-label="닫기">'+XICON+'</button></div><div class="sheet-body">';
   if(!list.length)h+='<p class="empty">아직 알림이 없어요. 팀원이 서류나 일정을 등록하거나 고치면 여기에 떠요.</p>';
   else{
     h+='<ul class="nts">';
     list.forEach(l=>{
       const isEv=l.kind.slice(0,2)==="ev",what=l.kind==="status"?(STATUS[l.st]?"상태를 '"+STATUS[l.st]+"'"+ro(STATUS[l.st])+" 바꿨어요":"상태를 바꿨어요"):(FEED[l.kind]||"내용을 바꿨어요");
       const sub=l.kind==="talk"?[l.title]:isEv?[l.title,l.date?shortDate(l.date)+" "+DOW[parse(l.date).getDay()]+"요일":""]:[l.title||"제목 없는 서류",typeName(l.type)];
-      h+='<li><button type="button" class="nt'+(l.ts>seen?" new":"")+'" data-act="feedgo" data-id="'+esc(l.id)+'"><span class="dot"></span><span class="b"><strong>'+esc(l.by||"이름 없는 팀원")+"</strong> 님이 "+esc(what)+"<small>"+esc(sub.filter(Boolean).join(" · "))+'</small></span><time>'+feedTime(l.ts)+"</time></button></li>";
+      h+='<li><button type="button" class="nt'+(unread(l)?" new":"")+'" data-act="feedgo" data-id="'+esc(l.id)+'"><span class="dot"></span><span class="b"><strong>'+esc(l.by||"이름 없는 팀원")+"</strong> 님이 "+esc(what)+"<small>"+esc(sub.filter(Boolean).join(" · "))+'</small></span><time>'+feedTime(l.ts)+"</time></button></li>";
     });
     h+="</ul>";
   }
-  return h+'<p class="hint">내가 한 일은 알림에 뜨지 않아요. 알림을 누르면 그 서류나 날짜가 열려요.</p></div>';
+  return h+'<p class="hint">알림을 누르면 그 서류나 날짜가 열리고, 누른 알림만 읽음이 돼요. 내가 한 일은 뜨지 않아요.</p></div>';
 }
 function renderBell(){
-  const n=others().filter(l=>l.ts>seen).length,b=$("bellN");
+  const n=others().filter(l=>unread(l)).length,b=$("bellN");
   b.textContent=n>99?"99+":n;b.hidden=!n;
   document.title=(n?"("+n+") ":"")+"혁신사업단 업무 노트";
 }
-function markSeen(){seen=Math.max(clock(),S.log.reduce((m,l)=>Math.max(m,l.ts||0),0));lsSet(KEY+"-seen",String(seen));renderBell()}
+function markSeen(){seen=Math.max(clock(),S.log.reduce((m,l)=>Math.max(m,l.ts||0),0));lsSet(KEY+"-seen",String(seen));readIds.clear();lsSet(KEY+"-read",null);renderBell()}
 /* ---------- 검색 ---------- */
 function norm(s){return String(s||"").normalize("NFKC").toLowerCase()}
 function terms(){return norm(ui.q).split(/\s+/).filter(Boolean)}
@@ -817,7 +821,7 @@ function renderPanel(){
   const b1=$("psheet").querySelector(".sheet-body");if(b1&&top0)b1.scrollTop=top0;
   if(mode==="talk")talkBottom();
 }
-function closePanel(){if(ui.feed)markSeen();ui.feed=false;ui.people=false;ui.search=false;ui.talk=false;ui.tq="";ui.menu=false;ui.stats=false;ui.trash=false;renderPanel()}
+function closePanel(){ui.feed=false;ui.people=false;ui.search=false;ui.talk=false;ui.tq="";ui.menu=false;ui.stats=false;ui.trash=false;renderPanel()}
 function nameHint(){if(ui.name||ui.hinted)return;ui.hinted=true;toast("이름을 저장하면 누가 등록했는지 표시돼요. 메뉴의 꾸미기에서 정할 수 있어요.")}
 
 function renderAll(fromRemote){
@@ -933,11 +937,11 @@ document.addEventListener("click",e=>{
     case "pptog":x=b.dataset.k;if(pPast.has(x))pPast.delete(x);else pPast.add(x);renderPanel();break;
     case "feed":ui.people=false;ui.feed=true;renderPanel();break;
     case "readall":markSeen();renderPanel();break;
-    case "feedgo":x=S.log.find(l=>l.id===id);if(!x)break;
+    case "feedgo":x=S.log.find(l=>l.id===id);if(!x)break;markRead(id);
       if(x.kind==="talk"){closePanel();ui.talk=true;renderPanel();break}
       if(x.kind.slice(0,2)==="ev"){closePanel();if(/^\d{4}-\d{2}-\d{2}$/.test(x.date||"")){ui.sel=x.date;ui.month=x.date.slice(0,7);ui.doneEv=false;renderCal();renderDay();document.querySelector(".cal").scrollIntoView({block:"start"})}}
       else if(docOf(x.ref)){closePanel();openDoc(x.ref,false)}
-      else toast("지금은 없는 서류예요.");
+      else{renderPanel();toast("지금은 없는 서류예요.")}
       break;
     case "pclose":closePanel();break;
     case "qclear":closeTopRes(true);$("topQ").focus();break;
