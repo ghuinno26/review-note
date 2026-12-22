@@ -825,6 +825,7 @@ const MSVG=d=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 const MI={look:MSVG('<path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-1 2-2 0-1.5 1-2 2.5-2H18a3 3 0 0 0 3-3c0-4.4-4-9-9-9z"/><circle cx="7.5" cy="11.5" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="15" cy="8" r="1"/>'),
   share:MSVG('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'),
   trash:MSVG('<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/>'),
+  widget:MSVG('<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M9 20.5h6M14 7.5h4v5h-4z"/>'),
   stat:MSVG('<path d="M5 20V10M12 20V4M19 20v-7"/>'),
   down:MSVG('<path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 19.5h14"/>')};
 function menuHtml(){
@@ -835,7 +836,8 @@ function menuHtml(){
     it("stats",MI.stat,"자주 틀리는 항목","검토 사항을 묶어 많이 나온 순서로 봐요")+
     it("export",MI.down,"엑셀로 내보내기","모든 서류와 일정을 xlsx 파일로 받아요")+
     it("exportcsv",MI.down,"CSV로 내보내기","모든 서류를 CSV 파일로 받아요")+
-    it("trash",MI.trash,"휴지통 · 백업","지운 것을 되살리거나 지난 백업을 받아요")+"</ul></div>";
+    it("trash",MI.trash,"휴지통 · 백업","지운 것을 되살리거나 지난 백업을 받아요")+
+    '<li><a href="download/UpmuNoteWidget-Setup.exe" download data-act="wdl">'+MI.widget+"<span><b>바탕화면 위젯 받기</b><small>윈도우 PC용 설치 파일(약 100MB)이에요. 보호 창이 뜨면 '추가 정보 → 실행'을 눌러요</small></span></a></li></ul></div>";
 }
 function panelOn(){return ui.people||ui.feed||ui.search||ui.talk||ui.menu||ui.stats||ui.trash}
 
@@ -1052,6 +1054,7 @@ document.addEventListener("click",e=>{
       x=$("sheet").querySelector('[data-act="ckx"][data-id="'+id+'"]');if(x)x.focus()}break;
     case "ckdel":d=docOf(ui.open);x=d&&(d.ck||{})[id];if(x&&x.own){const did=d.id;patch("docs",did,ckPut(d,id,{del:true}));logDoc("edit",d);renderAll();toast("'"+x.n+"' 줄을 지웠어요.",()=>{const n=docOf(did);if(n){patch("docs",did,ckPut(n,id,{del:false}));renderAll()}})}break;
     case "ckmok":ckMemoOk(id);break;
+    case "wdl":toast("위젯 설치 파일을 받는 중이에요. 다 받으면 실행해 주세요.");break;
     case "ckadd":x=$("ckNew");if(x){x.scrollIntoView({block:"center"});x.focus()}break;
     case "cksend":d=docOf(ui.open);if(d){const l=ckUnsent(d);if(!l.length)break;d.items=d.items.concat(l.map(r=>({id:uid(),sec:"first",text:ckText(r),ct:ckText(r),by:ui.name,ok:false,ck:r.id})));patch("docs",d.id,{items:d.items});logDoc("item",d);renderAll();toast("검토 사항에 "+l.length+"건을 넣었어요.")}break;
     case "dept":pickDept(b.dataset.k);$("fDept").focus();hideDepts();break;
