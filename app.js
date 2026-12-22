@@ -83,13 +83,16 @@ function remove(c,id){const p=pend[id];if(p){clearTimeout(p.timer);delete pend[i
 function toss(c,obj){const data=Object.assign({},obj);delete data.id;delete data.ut;
   setDoc(refOf("trash",obj.id),{c:c,data:data,by:ui.name,at:clock(),ut:serverTimestamp()}).catch(werr);remove(c,obj.id)}
 function untoss(c,obj){create(c,obj);deleteDoc(refOf("trash",obj.id)).catch(werr)}
+/* 아직 저장 중인 변경을 얹는다. "ck.줄.m" 처럼 점이 있는 이름은 그 줄 안에 넣는다 */
+function overlay(o,p){Object.keys(p).forEach(k=>{const s=k.split(".");if(s.length<3){o[k]=p[k];return}
+  o[s[0]]=Object.assign({},o[s[0]],{[s[1]]:Object.assign({},(o[s[0]]||{})[s[1]],{[s[2]]:p[k]})})})}
 function shape(c,id,d){
   const base=c==="docs"
-    ?{type:"etc",title:"",status:"review",dept:"",program:"",date:"",reason:"",due:"",dueT:"",done:false,cal:false,memo:"",items:[],notes:[],by:"",eby:"",eat:0,ts:0}
+    ?{type:"etc",title:"",status:"review",dept:"",program:"",date:"",reason:"",due:"",dueT:"",done:false,cal:false,memo:"",items:[],notes:[],ck:{},ckCat:"",by:"",eby:"",eat:0,ts:0}
     :{date:"",title:"",done:false,by:"",ts:0};
   const o=Object.assign(base,d,{id:id});
-  if(c==="docs"){if(!Array.isArray(o.items))o.items=[];if(!Array.isArray(o.notes))o.notes=[];if(!STATUS[o.status])o.status="review";if(!TYPES.some(t=>t.k===o.type))o.type="etc";o.cal=o.cal===true;o.dept=deptFix(o.dept)}
-  if(pend[id])Object.assign(o,pend[id].patch);
+  if(c==="docs"){if(!Array.isArray(o.items))o.items=[];if(!Array.isArray(o.notes))o.notes=[];if(!STATUS[o.status])o.status="review";if(!TYPES.some(t=>t.k===o.type))o.type="etc";o.cal=o.cal===true;o.dept=deptFix(o.dept);if(!o.ck||typeof o.ck!=="object")o.ck={};if(!CKT[o.ckCat])o.ckCat=""}
+  if(pend[id])overlay(o,pend[id].patch);
   return o;
 }
 function connect(){
@@ -288,16 +291,16 @@ function renderList(){
   $("paperTitle").innerHTML=esc(typeName(ui.tab))+"<small>진행 중 "+(on?open.length+" / "+act.length:open.length)+"건</small>";
   $("rows").classList.toggle("nodue",!open.some(d=>d.due));   /* 마감을 적은 서류가 하나도 없으면 마감 칸을 뺀다 */
   /* 넓은 화면에서는 줄마다 처리일·마감·수정사항·등록·상태를 칸으로 나눠 표처럼 보여 준다 (서류철 폭 기준, CSS @container) */
-  let h=open.length?'<li class="rows-head" aria-hidden="true"><span></span><span class="hg"><span>건명</span><span>처리일</span><span>마감</span><span>수정사항</span><span>등록</span><span class="hs">상태</span></span><span class="hp"></span></li>':"";
+  let h=open.length?'<li class="rows-head" aria-hidden="true"><span></span><span class="hg"><span>건명</span><span>처리일</span><span>마감</span><span>'+(ui.tab==="exp"&&open.some(d=>d.ckCat)?"서류 · 수정":"수정사항")+'</span><span>등록</span><span class="hs">상태</span></span><span class="hp"></span></li>':"";
   const nil=c=>'<span class="nil '+c+'">—</span>';
   open.forEach(d=>{
-    const m1=[d.dept,SIMPLE[d.type]?"":d.program].filter(Boolean).join(" · "),m2=[d.date?shortDate(d.date)+" 처리":"",whoLine(d)].filter(Boolean).join(" · "),ed=edited(d);
+    const m1=[d.type==="exp"?d.ckCat:"",d.dept,SIMPLE[d.type]?"":d.program].filter(Boolean).join(" · "),m2=[d.date?shortDate(d.date)+" 처리":"",whoLine(d)].filter(Boolean).join(" · "),ed=edited(d);
     h+='<li class="row'+(d.pin?" pinned":"")+'"><button type="button" class="chk" data-act="done" data-id="'+d.id+'" aria-label="'+esc(d.title||"제목 없는 서류")+' 완료로 표시">'+CHECK+"</button>"+
       '<button type="button" class="row-main" data-act="open" data-id="'+d.id+'"><span class="r1"><span class="ti'+(d.title?"":" none")+'">'+esc(d.title||"제목 없는 서류")+'</span><span class="st '+d.status+'">'+STATUS[d.status]+"</span></span>"+
       (m1||m2?'<span class="meta">'+(m1?'<span class="m1">'+esc(m1)+"</span>":"")+(m2?'<span class="m2">'+esc(m2)+"</span>":"")+"</span>":"")+
       (d.date?'<span class="c-date">'+shortDate(d.date)+"</span>":nil("c-date"))+
       (d.due?dueChip(d):nil("c-due"))+
-      (d.items.length?progress(d):nil("c-prog"))+
+      (d.items.length||d.ckCat?'<span class="pgs">'+(d.ckCat?'<span class="prog"><span class="pt">서류</span>'+ckMeter(d)+"</span>":"")+(d.items.length?(d.ckCat?progress(d).replace('<span class="prog">','<span class="prog"><span class="pt">수정</span>'):progress(d)):"")+"</span>":nil("c-prog"))+
       '<span class="c-who">'+(d.by?whoChip(d.by):'<span class="nil">—</span>')+(ed?"<small>"+esc(ed)+"</small>":"")+"</span>"+
       "</button>"+pinBtn("docs",d.id,d.pin,d.title||"제목 없는 서류")+"</li>";
   });
@@ -314,6 +317,57 @@ function renderList(){
   }
   $("arch").innerHTML=a;$("arch").hidden=!done.length;
 }
+
+/* ---------- 제출 서류 체크리스트 (지출결의서) ----------
+   비목을 고르면 아래 목록이 서류에 붙는다. d.ck = {줄id:{n:서류 이름, s:ok|re|no, m:메모, o:순서, x:뺀 줄}}
+   줄마다 따로 저장해서 둘이 동시에 체크해도 서로 지워지지 않는다. 점검사항은 저장하지 않고 이 목록에서 찾아 보여 준다. */
+const CKT={
+  "특강비":[["기타소득 지급내역서","주민등록번호/통장사본/금액 등 일치 여부 확인"],["신분증","성명 일치 여부 확인"],["통장사본","성명 일치 여부 확인"],["이력서","이력서 내용에 재직중인 회사명 기재"],["재직증명서(건강보험득실확인서 등)","강의일자 기준 6개월 이내(권장)"],["개인정보수집·이용동의서","강의 일자 이전 날짜인지 확인 필요"],["성범죄경력조회동의서","강의 일자 이전 날짜인지 확인 필요"],["성범죄결과통보문","강의 일자 이전 날짜인지 확인 필요"],["강의확인서","강의 날짜/강의실 등 확인"],["강의자료","강의 자료와 강의 주제 일치 여부 확인"],["강의사진","결과보고서와 인원수 확인"],["참석자 서명록","결과보고서와 인원수 확인"],["결과보고서","강의 날짜/참석자 수/금액 등 확인"],["예산청구서","금액/날짜 확인"],["추진 계획 알림","금액/날짜 확인"],["추진 계획 보고","금액/날짜 확인"],["추진계획서","금액/날짜 확인"]],
+  "강의비":[["기타소득 지급내역서","주민등록번호/통장사본/금액 등 일치 여부 확인"],["신분증","성명 일치 여부 확인"],["통장사본","성명 일치 여부 확인"],["이력서","이력서 내용에 재직중인 회사명 기재"],["재직증명서(건강보험득실확인서 등)","강의일자 기준 6개월 이내(권장)"],["개인정보수집·이용동의서","강의 일자 이전 날짜인지 확인 필요"],["성범죄경력조회동의서","강의 일자 이전 날짜인지 확인 필요"],["성범죄결과통보문","강의 일자 이전 날짜인지 확인 필요"],["강의확인서","강의 날짜/강의실 등 확인"],["강의자료","강의 자료와 강의 주제 일치 여부 확인"],["강의사진","결과보고서와 인원수 확인"],["참석자 서명록","결과보고서와 인원수 확인"],["결과보고서","강의 날짜/참석자 수/금액 등 확인"],["예산청구서","금액/날짜 확인"],["추진 계획 알림","금액/날짜 확인"],["추진 계획 보고","금액/날짜 확인"],["추진계획서","금액/날짜 확인"]],
+  "식대비":[["영수증","날짜/시간 확인 필수"],["검수조서","장소/날짜/금액/검수일/수량 등 확인"],["결과보고서","날짜/시간 확인 필수"],["참석자 서명록","날짜/시간 확인 필수"],["참석 사진","날짜/시간 확인 필수"],["예산청구서","금액/날짜 확인"],["추진 계획 알림","금액/날짜 확인"],["추진 계획 보고","금액/날짜 확인"],["추진계획서","금액/날짜 확인"]],
+  "다과비":[["영수증","날짜/시간 확인 필수"],["검수조서","장소/날짜/금액/검수일/수량 등 확인"],["결과보고서","날짜/시간 확인 필수"],["참석자 서명록","날짜/시간 확인 필수"],["참석 사진","날짜/시간 확인 필수"],["예산청구서","금액/날짜 확인"],["추진 계획 알림","금액/날짜 확인"],["추진 계획 보고","금액/날짜 확인"],["추진계획서","금액/날짜 확인"]],
+  "전문가활용비":[["기타소득 지급내역서","주민등록번호/통장사본/금액 등 일치 여부 확인"],["신분증","성명 일치 여부 확인"],["통장사본","성명 일치 여부 확인"],["이력서","이력서 내용에 재직중인 회사명 기재"],["재직증명서(건강보험득실확인서 등)","자문일자 기준 6개월 이내(권장)"],["개인정보수집·이용동의서","자문 일자 이전 날짜인지 확인 필요"],["성범죄경력조회동의서","자문 일자 이전 날짜인지 확인 필요"],["성범죄결과통보문","자문 일자 이전 날짜인지 확인 필요"],["자문확인서","자문 날짜/강의실 등 확인"],["전문가의견서","서명 필수"],["참석자 서명록","생략 가능"],["결과보고서","생략 가능"],["예산청구서","금액/날짜 확인"],["추진 계획 알림","금액/날짜 확인"],["추진 계획 보고","금액/날짜 확인"],["추진계획서","금액/날짜 확인"]],
+  "재료비":[["세금계산서/영수증","금액/날짜/업체명/산학협력단 여부 등 확인"],["거래명세서","금액/날짜 등 확인"],["사업자등록증","업체명 확인"],["통장사본","업체명 확인"],["검수조서","장소/날짜/금액/검수일/수량 등 확인"],["청렴서약서","생략 가능"],["견적서","금액/날짜 등 확인"],["비교견적서(1)","금액/날짜 등 확인"],["비교견적서(2)","금액/날짜 등 확인"],["구매계획서","금액/날짜 등 확인"],["예산청구서","금액/날짜 등 확인"],["추진 계획 알림","금액/날짜 등 확인"],["추진 계획 보고","금액/날짜 등 확인"],["추진계획서","금액/날짜 등 확인"]],
+  "교통비(용역)":[["전자세금계산서"],["사업자등록증"],["통장사본"],["거래명세서"],["견적서"],["버스운전자격증명"],["조회결과통보서"],["운행기록증"],["자동차등록증"],["공제계약확인서"],["차량안전점검표"],["안전운행서약서"],["프로그램 결과보고서"],["활동 사진"],["참석자 서명록"],["예산청구서"],["추진 계획 알림"],["추진 계획 보고"],["추진계획서"]],
+  "참가비":[["사업자등록증"],["통장사본"],["참가내역 산출표"],["참가신청서"],["학과 협조 요청 공문"],["예산청구서"],["추진 계획 알림"],["추진 계획 보고"],["추진계획서"]],
+  "외부용역비":[["세금계산서"],["사업자등록증"],["통장사본"],["거래명세서"],["검수조서"],["견적서"],["비교견적서(1)"],["비교견적서(2)"],["4대보험 완납 증명서"],["국세 완납 증명서"],["지방세 완납 증명서"],["계약서"],["계약보증서"],["하자보수증권"],["청렴서약서"],["수입인지"],["제안서 등"],["예산청구서"],["추진 계획 알림"],["추진 계획 보고"],["추진계획서"]],
+  "시상금지원비":[["기타소득 지급내역서"],["신분증"],["통장사본"],["참석자 명단"],["선발 명단"],["활동 사진"],["평가표(총괄)"],["평가표(개별)"],["예산청구서"],["추진 계획 알림"],["추진 계획 보고"],["추진계획서"]]
+};
+const CKS={ok:"확인",re:"재검토",no:"해당 없음"};
+const ckOpen=new Set();
+function ckRows(d){const c=d.ck||{};return Object.keys(c).filter(k=>c[k]&&c[k].n&&!c[k].x).map(k=>Object.assign({},c[k],{id:k})).sort((x,y)=>(x.o||0)-(y.o||0))}
+function ckCount(d){const r=ckRows(d).filter(i=>i.s!=="no");return {ok:r.filter(i=>i.s==="ok").length,re:r.filter(i=>i.s==="re").length,all:r.length}}
+function ckHint(cat,n){const t=(CKT[cat]||[]).find(x=>x[0]===n);return t&&t[1]||""}
+function ckMeter(d){const c=ckCount(d);return '<span class="ckm"><span class="ckbar"><i style="width:'+(c.all?Math.round(c.ok/c.all*100):0)+'%"></i></span><span><b>'+c.ok+"</b>/"+c.all+"</span></span>"}
+function ckUnsent(d){return ckRows(d).filter(i=>i.s==="re"&&!d.items.some(t=>t.ck===i.id))}
+function ckPut(d,id,p){                        /* 줄 하나의 일부만 저장 */
+  d.ck=Object.assign({},d.ck,{[id]:Object.assign({},(d.ck||{})[id],p)});const q={};
+  Object.keys(p).forEach(k=>{q["ck."+id+"."+k]=p[k]});return q;
+}
+/* 비목을 바꿔도 이름이 같은 서류의 표시와 메모, 직접 더한 서류는 이어 간다 */
+function ckSetCat(d,cat){
+  const old=ckRows(d),ck={};
+  CKT[cat].forEach((t,i)=>{const o=old.find(x=>x.n===t[0]),r={n:t[0],o:i};if(o){if(o.s)r.s=o.s;if(o.m)r.m=o.m}ck["r"+i]=r});
+  old.filter(x=>x.own).forEach((x,i)=>{const r=Object.assign({},x,{o:100+i});delete r.id;ck[x.id]=r});
+  /* 검토 사항에 넣어 둔 줄의 연결도 새 줄로 옮긴다 */
+  const items=d.items.map(t=>{const o=t.ck&&old.find(x=>x.id===t.ck);if(!o)return t;const k=Object.keys(ck).find(k=>ck[k].n===o.n),n=Object.assign({},t);if(k)n.ck=k;else delete n.ck;return n});
+  d.ck=ck;d.ckCat=cat;d.items=items;patch("docs",d.id,{ck:ck,ckCat:cat,items:items});
+}
+function ckAdd(d,v){v=String(v||"").trim();if(!v)return;const o=ckRows(d).reduce((m,r)=>Math.max(m,r.o||0),0)+1;patch("docs",d.id,ckPut(d,"u"+uid(),{n:v.slice(0,60),o:o,own:true}));logDoc("edit",d)}
+function ckCats(cur){return '<div class="cats" role="group" aria-label="비목 고르기">'+Object.keys(CKT).map(k=>'<button type="button" data-act="ckcat" data-k="'+k+'" aria-pressed="'+(k===cur)+'">'+k+"</button>").join("")+"</div>"}
+function ckHtml(d){
+  if(!d.ckCat)return d.done?"":'<div class="ck pick"><div class="ck-h"><h4>제출 서류</h4><span class="hint">비목을 고르면 확인할 서류가 나와요</span></div>'+ckCats("")+"</div>";
+  const n=ckUnsent(d).length,re=ckCount(d).re;
+  let h='<div class="ck"><div class="ck-h"><h4>제출 서류</h4><span class="cat">'+esc(d.ckCat)+'</span><button type="button" class="link" data-act="ckchg" aria-expanded="'+!!ui.ckChg+'">비목 바꾸기</button>'+ckMeter(d)+"</div>"+(ui.ckChg?ckCats(d.ckCat):"")+"<ul>";
+  ckRows(d).forEach(r=>{const t=ckHint(d.ckCat,r.n),id=esc(r.id);
+    h+='<li class="'+(r.s||"")+'"><div class="ck-r"><span class="nm">'+esc(r.n)+(t?"<small>"+esc(t)+"</small>":"")+'</span><span class="s3" role="group" aria-label="'+esc(r.n)+' 상태">'+
+      Object.keys(CKS).map(k=>'<button type="button" class="'+k+'" data-act="cks" data-id="'+id+'" data-k="'+k+'" aria-pressed="'+(r.s===k)+'">'+CKS[k]+"</button>").join("")+
+      '</span><button type="button" class="mb'+(r.m?" has":"")+'" data-act="ckm" data-id="'+id+'" title="메모" aria-label="'+esc(r.n)+' 메모">'+MEMOIC+'</button><button type="button" class="x" data-act="ckx" data-id="'+id+'" title="이 서류 빼기" aria-label="'+esc(r.n)+' 빼기">'+XICON+"</button></div>"+
+      (r.m||r.s==="re"||ckOpen.has(r.id)?'<input type="text" class="ckmemo" data-ck="'+id+'" value="'+esc(r.m||"")+'" maxlength="200" placeholder="무엇을 다시 봐야 하는지 적기" aria-label="'+esc(r.n)+' 메모">':"")+"</li>"});
+  return h+'</ul><form class="ck-f" id="ckForm" autocomplete="off"><input type="text" id="ckNew" maxlength="60" placeholder="서류 더하기" aria-label="더할 서류 이름"><button type="submit" class="ghost">더하기</button>'+
+    (re?'<button type="button" class="ghost send" data-act="cksend"'+(n?"":" disabled")+">"+(n?"재검토 "+n+"건 검토 사항에 넣기":"검토 사항에 모두 넣음")+"</button>":"")+"</form></div>";
+}
+const MEMOIC='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3h11v7.5L10 13.5H2.5zM5 6h6M5 8.8h3.5"/></svg>';
 
 /* ---------- 부서 고르기: 칸을 누르면 전체가, 적으면 맞는 부서만 뜬다 ---------- */
 function deptParts(){const v=$("fDept").value,i=v.lastIndexOf(",");return {head:i<0?"":v.slice(0,i),last:v.slice(i+1).trim()}}
@@ -339,7 +393,7 @@ function renderSheet(){
   let h='<div class="band '+d.type+'"><span id="sheetType">'+esc([typeName(d.type),d.done?"완료 보관":"",whoLine(d,true)].filter(Boolean).join(" · "))+'</span><button type="button" data-act="close" aria-label="닫기">'+XICON+"</button></div>"+
   '<div class="sheet-body">'+
   '<input class="f-title" id="fTitle" data-f="title" type="text" value="'+esc(d.title)+'" placeholder="문서 번호와 건명" aria-label="문서 번호와 건명" maxlength="120">'+
-  '<div><div class="lab" id="stLab" style="margin-bottom:6px">상태</div><div class="seg" role="group" aria-labelledby="stLab">';
+  '<div class="two"><div class="ta"><div><div class="lab" id="stLab" style="margin-bottom:6px">상태</div><div class="seg" role="group" aria-labelledby="stLab">';
   Object.keys(STATUS).forEach(k=>{h+='<button type="button" class="'+k+'" data-act="status" data-k="'+k+'" aria-pressed="'+(d.status===k)+'">'+STATUS[k]+"</button>"});
   h+="</div></div>"+
   '<div class="fields'+(one?" one":"")+'">'+
@@ -349,7 +403,7 @@ function renderSheet(){
   (sim&&!d.due?"":'<div class="fld"><label for="fDue">마감일</label><input id="fDue" data-f="due" type="date" value="'+esc(d.due)+'"></div>')+
   (sim&&!d.due&&!d.dueT?"":'<div class="fld"><label for="fDueT">마감 시간</label><input id="fDueT" data-f="dueT" type="time" value="'+esc(d.dueT)+'"></div>')+
   '<button type="button" class="calrow'+(d.cal?" on":"")+'" data-act="cal" aria-pressed="'+!!d.cal+'"><span class="box">'+CHECK+'</span><span class="ct">달력에 표시<small id="calHint">'+calHint(d)+'</small></span></button>'+
-  '<div class="dpick" id="dpick" role="group" aria-label="부서 고르기" hidden></div></div>';
+  '<div class="dpick" id="dpick" role="group" aria-label="부서 고르기" hidden></div></div></div>'+(d.type==="exp"?'<div class="tc">'+ckHtml(d)+"</div>":"")+'<div class="tb">';
   SECS.forEach(s=>{
     const its=d.items,ok=its.filter(i=>i.ok).length;
     h+='<div class="sec"><h4>'+s.name+(its.length?"<small>"+ok+"/"+its.length+"</small>":"")+'</h4><ul class="items">';
@@ -363,8 +417,9 @@ function renderSheet(){
   h+='</ul><form class="addit" data-sec="note" autocomplete="off"><textarea rows="1" id="add-note" placeholder="메모 적기" aria-label="메모 적기" maxlength="1000"></textarea><button class="btn" type="submit">추가</button></form></div>'+
   '<div class="acts"><span class="acts-main"><button type="button" class="btn save" data-act="save">등록</button>'+
   (d.done?'<button type="button" class="ghost" data-act="undone" data-id="'+d.id+'">다시 진행 중으로</button>':'<button type="button" class="btn" data-act="done" data-id="'+d.id+'">완료로 표시</button>')+"</span>"+
-  (ui.confirmDel?'<span><button type="button" class="del" data-act="delyes">정말 삭제</button><button type="button" class="link" data-act="delno" style="margin-left:8px">취소</button></span>':'<button type="button" class="del" data-act="del">삭제</button>')+"</div></div>";
-  $("sheet").innerHTML=h;$("scrim").hidden=false;document.documentElement.style.overflow="hidden";
+  (ui.confirmDel?'<span><button type="button" class="del" data-act="delyes">정말 삭제</button><button type="button" class="link" data-act="delno" style="margin-left:8px">취소</button></span>':'<button type="button" class="del" data-act="del">삭제</button>')+"</div></div></div></div>";
+  const cn=same&&$("ckNew")?$("ckNew").value:"";$("sheet").classList.toggle("wide",d.type==="exp"&&!!d.ckCat);
+  $("sheet").innerHTML=h;if(cn&&$("ckNew"))$("ckNew").value=cn;$("scrim").hidden=false;document.documentElement.style.overflow="hidden";
   ADDS.forEach(k=>{const n=$("add-"+k);if(n&&keep[k])n.value=keep[k]});
   fitAll();const body1=$("sheet").querySelector(".sheet-body");if(body1&&top0)body1.scrollTop=top0;
 }
@@ -373,10 +428,11 @@ const ADDS=["first","note"];let sheetFor=null;
 function fit(t){t.style.height="auto";t.style.height=(t.scrollHeight+t.offsetHeight-t.clientHeight)+"px"}
 function fitAll(){$("sheet").querySelectorAll("textarea").forEach(fit)}
 function edby(i){return i.eby&&i.eby!==i.by?'<small class="edby">'+esc(i.eby)+" 수정"+(i.eat?" "+stampText(i.eat):"")+"</small>":""}
-function openDoc(id,isNew){ui.open=id;ui.isNew=!!isNew;ui.confirmDel=false;renderSheet();if(isNew){const t=$("fTitle");if(t)t.focus()}}
+function openDoc(id,isNew){ui.open=id;ui.ckChg=false;ckOpen.clear();ui.isNew=!!isNew;ui.confirmDel=false;renderSheet();if(isNew){const t=$("fTitle");if(t)t.focus()}}
 /* 입력칸에 쓰다 만 글은 닫을 때 항목으로 넣어 준다 */
 function commitDrafts(d){
   if(sheetFor!==d.id)return;
+  if($("ckNew")){ckAdd(d,$("ckNew").value);$("ckNew").value=""}
   const p={};
   ADDS.forEach(k=>{const n=$("add-"+k),v=n?n.value.trim():"";if(!v)return;n.value="";
     if(k==="note"){d.notes=d.notes.concat([{id:uid(),text:v,by:ui.name,at:TODAY}]);p.notes=d.notes}
@@ -387,7 +443,7 @@ function commitDrafts(d){
 function closeDoc(){
   const d=docOf(ui.open);
   if(d){commitDrafts(d);flush(d.id);
-    if(ui.isNew&&!d.title.trim()&&!d.items.length&&!d.notes.length&&!String(d.memo||"").trim()){S.docs=S.docs.filter(x=>x!==d);remove("docs",d.id)}
+    if(ui.isNew&&!d.title.trim()&&!d.items.length&&!d.notes.length&&!d.ckCat&&!String(d.memo||"").trim()){S.docs=S.docs.filter(x=>x!==d);remove("docs",d.id)}
     else if(ui.isNew){ui.isNew=false;logDoc("new",d)}}
   ui.open=null;sheetFor=null;renderAll();
 }
@@ -409,6 +465,7 @@ function exportRows(list){
   list.slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.title).localeCompare(String(b.title))).forEach(d=>{
     const base=[typeName(d.type),d.title,d.dept,d.program,d.date,d.due,STATUS[d.status]||"",d.done?"예":"아니오"];
     const lines=d.items.map(i=>["검토 사항",i.text,i.by||"",i.ok?"예":"아니오"])
+      .concat(ckRows(d).map(r=>["제출 서류 ("+d.ckCat+")",r.n+(r.m?": "+r.m:""),"",CKS[r.s]||"미확인"]))
       .concat(d.memo?[["메모",d.memo,"",""]]:[])
       .concat(d.notes.map(n=>["메모",n.text,n.by||"",""]));
     if(!lines.length)rows.push(base.concat(["","","",""]));
@@ -631,7 +688,8 @@ function searchHtml(){
   if(!ts.length)return '<p class="empty">서류 제목, 부서, 검토 사항, 메모, 일정에서 찾아요. 완료한 것도 함께 찾아요.</p>';
   const has=s=>{const l=norm(s);return ts.some(t=>l.indexOf(t)>=0)},docs=[];
   S.docs.forEach(d=>{
-    const f=[["",d.title],["부서",d.dept],["프로그램",d.program]]
+    const f=[["",d.title],["부서",d.dept],["프로그램",d.program],["비목",d.ckCat]]
+      .concat(ckRows(d).filter(r=>r.m).map(r=>["제출 서류",r.n+": "+r.m]))
       .concat(d.items.map(i=>["검토 사항",i.text]))
       .concat(d.memo?[["메모",d.memo]]:[]).concat(d.notes.map(n=>["메모",n.text]));
     const all=norm(f.map(x=>x[1]).concat([d.by,d.eby]).join("\n"));
@@ -963,6 +1021,15 @@ document.addEventListener("click",e=>{
     case "toggledone":ui.doneEv=!ui.doneEv;renderDay();break;
     case "tab":ui.tab=b.dataset.k;ui.arch=false;ui.fSt=ui.fDept="";ui.archM={};lsSet(KEY+"-tab",ui.tab);renderTabs();renderList();
       tabIntoView();break;
+    case "ckchg":ui.ckChg=!ui.ckChg;renderSheet();x=$("sheet").querySelector('[data-act="ckchg"]');if(x)x.focus();break;
+    case "ckcat":d=docOf(ui.open);if(!d||!CKT[b.dataset.k])break;ui.ckChg=false;if(d.ckCat===b.dataset.k){renderSheet();break}
+      {const was={ck:d.ck,ckCat:d.ckCat,items:d.items},did=d.id;ckSetCat(d,b.dataset.k);logDoc("edit",d);renderAll();
+      if(was.ckCat)toast("비목을 "+b.dataset.k+ro(b.dataset.k)+" 바꿨어요.",()=>{const n=docOf(did);if(n){Object.assign(n,was);patch("docs",did,was);renderAll()}})}break;
+    case "cks":d=docOf(ui.open);x=d&&(d.ck||{})[id];if(x){const s=x.s===b.dataset.k?"":b.dataset.k;patch("docs",d.id,ckPut(d,id,{s:s}));logDoc("edit",d);renderAll();
+      x=$("sheet").querySelector(s==="re"?'[data-ck="'+id+'"]':'[data-act="cks"][data-id="'+id+'"][data-k="'+b.dataset.k+'"]');if(x)x.focus()}break;
+    case "ckm":ckOpen.add(id);renderSheet();x=$("sheet").querySelector('[data-ck="'+id+'"]');if(x)x.focus();break;
+    case "ckx":d=docOf(ui.open);x=d&&(d.ck||{})[id];if(x){const did=d.id;patch("docs",did,ckPut(d,id,{x:true}));logDoc("edit",d);renderAll();toast("'"+x.n+"'을(를) 뺐어요.",()=>{const n=docOf(did);if(n){patch("docs",did,ckPut(n,id,{x:false}));renderAll()}})}break;
+    case "cksend":d=docOf(ui.open);if(d){const l=ckUnsent(d);if(!l.length)break;d.items=d.items.concat(l.map(r=>({id:uid(),sec:"first",text:r.n+(r.m?": "+r.m:" 재검토"),by:ui.name,ok:false,ck:r.id})));patch("docs",d.id,{items:d.items});logDoc("item",d);renderAll();toast("검토 사항에 "+l.length+"건을 넣었어요.")}break;
     case "dept":pickDept(b.dataset.k);$("fDept").focus();hideDepts();break;
     case "fst":ui.fSt=b.dataset.k;renderList();x=$("filt").querySelector('[data-act="fst"][aria-pressed="true"]');if(x)x.focus();break;
     case "fclear":ui.fSt=ui.fDept="";renderList();break;
@@ -1020,6 +1087,7 @@ document.addEventListener("input",e=>{
   if(t.id==="srInput"){ui.q=t.value;const r=$("srRes");if(r){r.innerHTML=searchHtml();r.scrollTop=0}return}
   if(t.tagName==="TEXTAREA"&&$("sheet").contains(t))fit(t);
   if(ds.it||ds.note){editLine(t,false);return}
+  if(ds.ck){const d=docOf(ui.open);if(d&&(d.ck||{})[ds.ck]){patchLater("docs",d.id,ckPut(d,ds.ck,{m:t.value}));logDoc("edit",d)}return}
   const f=ds.f;if(!f)return;
   const d=docOf(ui.open);if(!d)return;
   d[f]=t.value;patchLater("docs",d.id,{[f]:t.value});logDoc("edit",d);renderCal();renderDay();renderTabs();renderList();
@@ -1039,6 +1107,7 @@ document.addEventListener("submit",e=>{
   const f=e.target,inp=f.querySelector("input[type=text],textarea"),v=inp?inp.value.trim():"";
   if(f.id==="passForm"){if(!$("passBtn").disabled&&$("gateNew").hidden)tryPass($("passInput").value.trim());return}
   if(f.id==="nameBar"||f.id==="nameForm2"){saveName(v);return}
+  if(f.id==="ckForm"){const d=docOf(ui.open);if(!d)return;if(!v){inp.focus();return}inp.value="";ckAdd(d,v);renderAll();const n=$("ckNew");if(n)n.focus();return}
   if(f.id==="memoForm"){if(!v){inp.focus();return}const m={id:uid(),text:v,by:ui.name,ts:clock()};S.memos.push(m);create("memos",m);inp.value="";renderTabs();renderMemos(true);nameHint();$("memoAdd").focus();return}
   if(f.id==="talkForm"){if(!v){inp.focus();return}const now=clock();inp.value="";fit(inp);
     setDoc(doc(db,"rooms",ui.room,"talk",uid()),{ts:now,by:ui.name,dev:DEV,text:v}).catch(werr);log("talk",{ref:"",title:v.replace(/\s+/g," ").slice(0,80)});nameHint();talkBottom();inp.focus();return}
