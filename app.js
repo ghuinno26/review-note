@@ -38,6 +38,21 @@ function lsSet(k,v){try{if(v==null)localStorage.removeItem(k);else localStorage.
 
 let TODAY = ymd(new Date(clock()));
 let DEEP=(location.hash.match(/^#doc=([A-Za-z0-9_-]{1,64})$/)||[])[1]||"";
+/* ---------- 부서 ----------
+   고르거나 적은 이름을 이 목록으로 맞춘다. '교수학습'처럼 줄여 적어도 목록에서 하나로 정해지면 정식 이름으로 본다.
+   목록에 없는 이름도 그대로 쓸 수 있다. 부서가 둘이면 쉼표로 나눠 적는다. */
+const DEPTS=["교무처","교수학습혁신센터","교육과정혁신센터","원격교육혁신센터","기획처","성과관리센터","AIDX센터","산학협력단","현장실습지원센터","입학학생처","정보전산센터","지역협력센터","평생직업교육원","취창업지원센터","학생상담센터","행정지원처","성인학습지원센터","국제교류원","중앙도서관","지산학협력처","혁신사업단"];
+const dkey=s=>String(s||"").normalize("NFKC").replace(/\s+/g,"").toLowerCase();
+function deptOne(s){
+  const t=String(s||"").trim(),k=dkey(t);if(!k)return "";
+  const ex=DEPTS.find(n=>dkey(n)===k);if(ex)return ex;
+  const m=k.length>1?DEPTS.filter(n=>dkey(n).startsWith(k)):[];return m.length===1?m[0]:t;
+}
+function deptList(s){return [...new Set(String(s||"").split(",").map(deptOne).filter(Boolean))]}
+function deptFix(s){return deptList(s).join(", ")}
+const CHO="ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ";
+function choOf(s){return Array.from(s).map(c=>{const n=c.charCodeAt(0)-0xAC00;return n>=0&&n<11172?CHO[Math.floor(n/588)]:c}).join("")}
+function deptHits(q){const k=dkey(q);if(!k)return DEPTS;return DEPTS.filter(n=>dkey(n).includes(k)||(/^[ㄱ-ㅎ]+$/.test(q.replace(/\s/g,""))&&choOf(dkey(n)).includes(q.replace(/\s/g,"")))).sort((x,y)=>dkey(y).startsWith(k)-dkey(x).startsWith(k))}
 const S = {docs:[],events:[],log:[],talk:[],memos:[],people:{}};
 const MEMO="memo";   /* 서류 종류가 아닌 따로 된 탭: 팀이 같이 보는 메모장 */
 const ui = {room:"",tab:"exp",sel:TODAY,month:TODAY.slice(0,7),arch:false,doneEv:false,open:null,isNew:false,confirmDel:false,leaveAsk:false,people:false,feed:false,search:false,talk:false,tq:"",menu:false,stats:false,stType:"all",stDays:0,stOpen:"",trash:false,fSt:"",fDept:"",archM:{},calOpen:lsGet(KEY+"-calopen")==="1",q:"",hinted:false,
@@ -73,7 +88,7 @@ function shape(c,id,d){
     ?{type:"etc",title:"",status:"review",dept:"",program:"",date:"",reason:"",due:"",dueT:"",done:false,cal:false,memo:"",items:[],notes:[],by:"",eby:"",eat:0,ts:0}
     :{date:"",title:"",done:false,by:"",ts:0};
   const o=Object.assign(base,d,{id:id});
-  if(c==="docs"){if(!Array.isArray(o.items))o.items=[];if(!Array.isArray(o.notes))o.notes=[];if(!STATUS[o.status])o.status="review";if(!TYPES.some(t=>t.k===o.type))o.type="etc";o.cal=o.cal===true}
+  if(c==="docs"){if(!Array.isArray(o.items))o.items=[];if(!Array.isArray(o.notes))o.notes=[];if(!STATUS[o.status])o.status="review";if(!TYPES.some(t=>t.k===o.type))o.type="etc";o.cal=o.cal===true;o.dept=deptFix(o.dept)}
   if(pend[id])Object.assign(o,pend[id].patch);
   return o;
 }
@@ -256,10 +271,10 @@ function progress(d){
 function renderList(){
   if(ui.tab===MEMO){$("filt").hidden=true;$("rows").classList.remove("nodue");renderMemos();return}
   $("rows").classList.remove("memos");$("newBtn").hidden=false;
-  const every=S.docs.filter(d=>d.type===ui.tab),act=every.filter(d=>!d.done),dep=d=>(d.dept||"").trim();
-  const depts=[...new Set(every.map(dep).filter(Boolean))].sort((x,y)=>x.localeCompare(y,"ko"));
+  const every=S.docs.filter(d=>d.type===ui.tab),act=every.filter(d=>!d.done),dep=d=>deptList(d.dept);
+  const depts=[...new Set(every.flatMap(dep))].sort((x,y)=>{const i=DEPTS.indexOf(x),j=DEPTS.indexOf(y);return (i<0?99:i)-(j<0?99:j)||x.localeCompare(y,"ko")});
   if(ui.fDept&&loaded("docs")&&depts.indexOf(ui.fDept)<0)ui.fDept="";
-  const inDept=d=>!ui.fDept||dep(d)===ui.fDept,cnt=k=>act.filter(d=>inDept(d)&&(!k||d.status===k)).length;
+  const inDept=d=>!ui.fDept||dep(d).includes(ui.fDept),cnt=k=>act.filter(d=>inDept(d)&&(!k||d.status===k)).length;
   const all=every.filter(d=>inDept(d)&&(d.done||!ui.fSt||d.status===ui.fSt)),on=!!(ui.fSt||ui.fDept);
   let fh="";
   if(every.length>1||on){
@@ -300,6 +315,17 @@ function renderList(){
   $("arch").innerHTML=a;$("arch").hidden=!done.length;
 }
 
+/* ---------- 부서 고르기: 칸을 누르면 전체가, 적으면 맞는 부서만 뜬다 ---------- */
+function deptParts(){const v=$("fDept").value,i=v.lastIndexOf(",");return {head:i<0?"":v.slice(0,i),last:v.slice(i+1).trim()}}
+function showDepts(){
+  const p=$("dpick"),t=deptParts(),sel=$("fDept").value.split(",").map(x=>x.trim()),q=DEPTS.includes(t.last)?"":t.last,l=deptHits(q);
+  p.innerHTML=l.map((n,i)=>'<button type="button" tabindex="-1" data-act="dept" data-k="'+n+'" aria-pressed="'+sel.includes(n)+'"'+(q&&!i?' class="first"':"")+">"+(q?hl(n,[norm(q)]):n)+"</button>").join("")||'<p class="hint">목록에 없는 부서예요. 적은 그대로 저장돼요.</p>';
+  p.hidden=false;$("fDept").setAttribute("aria-expanded","true");
+}
+function hideDepts(){if($("dpick")){$("dpick").hidden=true;$("fDept").setAttribute("aria-expanded","false")}}
+function setDept(v){const f=$("fDept");if(f.value!==v){f.value=v;f.dispatchEvent(new Event("input",{bubbles:true}))}}
+function pickDept(n){const t=deptParts(),keep=deptList(t.head).filter(x=>x!==n);setDept((t.last===n?keep:keep.concat([n])).join(", "));hideDepts()}
+
 /* ---------- 서류 상세 ---------- */
 function typingInSheet(){const a=document.activeElement;return !!(a&&$("sheet").contains(a)&&(a.tagName==="INPUT"||a.tagName==="TEXTAREA"))}
 function renderSheet(){
@@ -317,13 +343,13 @@ function renderSheet(){
   Object.keys(STATUS).forEach(k=>{h+='<button type="button" class="'+k+'" data-act="status" data-k="'+k+'" aria-pressed="'+(d.status===k)+'">'+STATUS[k]+"</button>"});
   h+="</div></div>"+
   '<div class="fields'+(one?" one":"")+'">'+
-  '<div class="fld"><label for="fDept">부서</label><input id="fDept" data-f="dept" type="text" value="'+esc(d.dept)+'" maxlength="40"></div>'+
+  '<div class="fld"><label for="fDept">부서</label><input id="fDept" data-f="dept" type="text" value="'+esc(d.dept)+'" maxlength="60" placeholder="눌러서 고르거나 적기" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="dpick"></div>'+
   (sim?"":'<div class="fld"><label for="fProg">프로그램</label><input id="fProg" data-f="program" type="text" value="'+esc(d.program)+'" maxlength="60"></div>')+
   '<div class="fld"><label for="fDate">처리일자</label><input id="fDate" data-f="date" type="date" value="'+esc(d.date)+'"></div>'+
   (sim&&!d.due?"":'<div class="fld"><label for="fDue">마감일</label><input id="fDue" data-f="due" type="date" value="'+esc(d.due)+'"></div>')+
   (sim&&!d.due&&!d.dueT?"":'<div class="fld"><label for="fDueT">마감 시간</label><input id="fDueT" data-f="dueT" type="time" value="'+esc(d.dueT)+'"></div>')+
   '<button type="button" class="calrow'+(d.cal?" on":"")+'" data-act="cal" aria-pressed="'+!!d.cal+'"><span class="box">'+CHECK+'</span><span class="ct">달력에 표시<small id="calHint">'+calHint(d)+'</small></span></button>'+
-  "</div>";
+  '<div class="dpick" id="dpick" role="group" aria-label="부서 고르기" hidden></div></div>';
   SECS.forEach(s=>{
     const its=d.items,ok=its.filter(i=>i.ok).length;
     h+='<div class="sec"><h4>'+s.name+(its.length?"<small>"+ok+"/"+its.length+"</small>":"")+'</h4><ul class="items">';
@@ -751,7 +777,7 @@ function statsData(){
     const t=norm(i.text);if(!t.trim())return;total++;
     const hit=CATS.filter(c=>c.w.some(w=>t.indexOf(w)>=0)).map(c=>c.n);
     (hit.length?hit:["그 밖"]).forEach(n=>{(g[n]=g[n]||[]).push({d:d,i:i})});
-    if(d.dept)dept[d.dept]=(dept[d.dept]||0)+1;
+    deptList(d.dept).forEach(n=>{dept[n]=(dept[n]||0)+1});
   }));
   return {docs:docs.length,total:total,cats:Object.keys(g).map(n=>({n:n,list:g[n]})).sort((x,y)=>(x.n==="그 밖")-(y.n==="그 밖")||y.list.length-x.list.length),
     dept:Object.keys(dept).map(n=>[n,dept[n]]).sort((x,y)=>y[1]-x[1]).slice(0,5)};
@@ -933,6 +959,7 @@ document.addEventListener("click",e=>{
     case "toggledone":ui.doneEv=!ui.doneEv;renderDay();break;
     case "tab":ui.tab=b.dataset.k;ui.arch=false;ui.fSt=ui.fDept="";ui.archM={};lsSet(KEY+"-tab",ui.tab);renderTabs();renderList();
       tabIntoView();break;
+    case "dept":pickDept(b.dataset.k);$("fDept").focus();hideDepts();break;
     case "fst":ui.fSt=b.dataset.k;renderList();x=$("filt").querySelector('[data-act="fst"][aria-pressed="true"]');if(x)x.focus();break;
     case "fclear":ui.fSt=ui.fDept="";renderList();break;
     case "archm":x=b.dataset.k;ui.archM[x]=b.getAttribute("aria-expanded")!=="true";renderList();x=[...$("arch").querySelectorAll(".arch-m")].find(n=>n.dataset.k===b.dataset.k);if(x)x.focus();break;
@@ -992,9 +1019,13 @@ document.addEventListener("input",e=>{
   const f=ds.f;if(!f)return;
   const d=docOf(ui.open);if(!d)return;
   d[f]=t.value;patchLater("docs",d.id,{[f]:t.value});logDoc("edit",d);renderCal();renderDay();renderTabs();renderList();
+  if(f==="dept"&&document.activeElement===t)showDepts();
   if(f==="due"||f==="date"){const hn=$("calHint");if(hn)hn.textContent=calHint(d)}
 });
 document.addEventListener("change",e=>{if(e.target.id==="fDeptSel"){ui.fDept=e.target.value;renderList();const s=$("fDeptSel");if(s)s.focus()}});
+document.addEventListener("focusin",e=>{if(e.target.id==="fDept")showDepts()});
+document.addEventListener("mousedown",e=>{if(e.target.closest("#dpick"))e.preventDefault();else if(e.target.id==="fDept"&&document.activeElement===e.target)showDepts()});
+document.addEventListener("focusout",e=>{if(e.target.id==="fDept"&&e.target.isConnected){setDept(deptFix(e.target.value));hideDepts()}});
 document.addEventListener("focusout",e=>{const ds=e.target.dataset||{};if(ds.it||ds.note)editLine(e.target,true);
   if(ds.memo){const m=S.memos.find(x=>x.id===ds.memo);if(m&&!m.text.trim()){S.memos=S.memos.filter(x=>x!==m);remove("memos",m.id);renderTabs()}else flush(ds.memo);setTimeout(()=>{if(ui.tab===MEMO)renderMemos()},0)}});
 document.addEventListener("focusin",e=>{if(e.target.id==="topQ"&&ui.q.trim())renderTopRes()});
@@ -1018,6 +1049,10 @@ document.addEventListener("submit",e=>{
   }
 });
 document.addEventListener("keydown",e=>{
+  if(e.target.id==="fDept"&&!e.isComposing){
+    if(e.key==="Enter"){e.preventDefault();const t=deptParts().last,h=t&&!DEPTS.includes(t)?deptHits(t):[];if(h.length)pickDept(h[0]);else hideDepts();return}
+    if(e.key==="Escape"&&!$("dpick").hidden){hideDepts();return}
+  }
   if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)&&!e.isComposing){const f=e.target.closest&&e.target.closest(".addit,#talkForm");if(f){e.preventDefault();f.requestSubmit()}return}
   if(e.key==="/"&&ui.room&&!ui.open&&!panelOn()&&!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)){e.preventDefault();$("topQ").focus();$("topQ").select();return}
   if(e.key!=="Escape")return;if(e.target.id==="topQ"||!$("topRes").hidden){closeTopRes(e.target.id==="topQ"&&$("topRes").hidden);if(e.target.id==="topQ"&&!ui.q)e.target.blur();return}
