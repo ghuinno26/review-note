@@ -111,7 +111,7 @@ function dayLabel(k) {
 }
 function docLine(d, late) {
   const due = d.due ? (late ? "마감 지남 " + (parse(d.due).getMonth() + 1) + "." + parse(d.due).getDate() : "마감") + (d.dueT ? " " + d.dueT : "") : "";
-  return [TYPES[d.type] || "서류", fixed(d) ? "수정 끝" : STATUS[d.status] || "", due, prog(d)].filter(Boolean).join(" · ");
+  return [TYPES[d.type] || "서류", fixed(d) ? "수정 완료" : STATUS[d.status] || "", due, prog(d)].filter(Boolean).join(" · ");
 }
 /* 제출 서류 체크리스트 진행률 — 사이트의 ckRows/ckCount/ckTop과 같은 셈 */
 function ckCount(d) {
@@ -140,7 +140,7 @@ function docsHtml() {
   const row = d => {
     const re = (ckCount(d) || {}).re, due = d.due ? (d.due < TODAY ? "마감 지남 " : "마감 ") + (parse(d.due).getMonth() + 1) + "." + parse(d.due).getDate() : "";
     const line = [esc(d.dept || ""), due ? '<span class="' + (d.due < TODAY ? "late" : "") + '">' + due + "</span>" : "", esc(prog(d)), re ? '<span class="late">재검토 ' + re + "</span>" : ""].filter(Boolean).join(" · ");
-    return '<li class="dc"><button type="button" class="open t-' + (TYPES[d.type] ? d.type : "etc") + '" data-act="doc" data-id="' + esc(d.id) + '" title="사이트에서 이 서류 열기"><span class="bar"></span><span class="t">' + esc(d.title || "제목 없는 서류") + (line ? "<small>" + line + "</small>" : "") + '</span></button><span class="side"><span class="st ' + (fixed(d) ? "fixed" : d.status === "return" ? "return" : "review") + '">' + (fixed(d) ? "수정 끝" : STATUS[d.status] || "검토중") + "</span>" + who(d.by) + "</span>" + pinB("docs", d, d.title || "제목 없는 서류") + "</li>";
+    return '<li class="dc"><button type="button" class="open t-' + (TYPES[d.type] ? d.type : "etc") + '" data-act="doc" data-id="' + esc(d.id) + '" title="사이트에서 이 서류 열기"><span class="bar"></span><span class="t">' + esc(d.title || "제목 없는 서류") + (line ? "<small>" + line + "</small>" : "") + '</span></button><span class="side"><span class="st ' + (fixed(d) ? "fixed" : d.status === "return" ? "return" : "review") + '">' + (fixed(d) ? "수정 완료" : STATUS[d.status] || "검토중") + "</span>" + who(d.by) + "</span>" + pinB("docs", d, d.title || "제목 없는 서류") + "</li>";
   };
   const pins = list.filter(d => d.pin); let h = pins.length ? sec("today", "<b>고정</b><span>" + pins.length + "건</span>", pins.map(row).join("")) : "";
   Object.keys(TYPES).forEach(k => { const l = list.filter(d => !d.pin && (TYPES[d.type] ? d.type : "etc") === k); if (l.length) h += sec("", "<b>" + TYPES[k] + "</b><span>" + l.length + "건</span>", l.map(row).join("")); });
