@@ -106,8 +106,15 @@ function docLine(d, late) {
   const due = d.due ? (late ? "마감 지남 " + (parse(d.due).getMonth() + 1) + "." + parse(d.due).getDate() : "마감") + (d.dueT ? " " + d.dueT : "") : "";
   return [TYPES[d.type] || "서류", STATUS[d.status] || "", due, prog(d)].filter(Boolean).join(" · ");
 }
+const PLANR = ["p0", "p1", "p2", "p3", "p4", "p5", "p6", "p7"];
 /* 제출 서류 체크리스트 진행률 — 사이트의 ckRows/ckCount/ckTop과 같은 셈 */
 function ckCount(d) {
+  if (d.type === "plan" && d.ck && typeof d.ck === "object") {   /* 추진계획: 정해진 분류 8개(p0~p7) + 직접 더한 것 */
+    const own = Object.keys(d.ck).filter(k => !/^p\d+$/.test(k)).map(k => d.ck[k]).filter(r => r && r.n && !r.del), rows = PLANR.map(k => d.ck[k] || {}).concat(own);
+    if (!own.length && !rows.some(r => r.s || r.m)) return null;
+    const on = rows.filter(r => r.s !== "no");
+    return { ok: on.filter(r => r.s === "ok").length, re: on.filter(r => r.s === "re").length, all: on.length };
+  }
   if (d.type !== "exp" || !d.ckCat || !d.ck || typeof d.ck !== "object") return null;
   const rows = Object.keys(d.ck).map(k => Object.assign({ k }, d.ck[k], k === "top" ? { n: "지출결의서" } : {})).filter(r => r.n && !r.del);
   if (!rows.some(r => r.n === "지출결의서")) rows.push({ n: "지출결의서" });
@@ -117,7 +124,7 @@ function ckCount(d) {
 }
 function prog(d) {
   const c = ckCount(d), it = Array.isArray(d.items) ? d.items : [];
-  return [c ? "서류 " + c.ok + "/" + c.all : "", it.length ? "수정 " + it.filter(i => i.ok).length + "/" + it.length : ""].filter(Boolean).join(" · ");
+  return [c ? (d.type === "plan" ? "분류 " : "서류 ") + c.ok + "/" + c.all : "", it.length ? "수정 " + it.filter(i => i.ok).length + "/" + it.length : ""].filter(Boolean).join(" · ");
 }
 const byPin = (a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0);
 function pinB(c, o, name) {
