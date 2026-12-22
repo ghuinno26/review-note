@@ -319,7 +319,8 @@ function renderList(){
 }
 
 /* ---------- 제출 서류 체크리스트 (지출결의서) ----------
-   비목을 고르면 아래 목록이 서류에 붙는다. d.ck = {줄id:{n:서류 이름, s:ok|re|no, m:메모, o:순서, x:뺀 줄}}
+   비목을 고르면 아래 목록이 서류에 붙는다. d.ck = {줄id:{n:서류 이름, s:ok|re|no, m:메모, o:순서, own:직접 더한 줄, del:지운 줄}}
+   × 는 지우지 않고 해당 없음(취소선)으로 바꾼다. x:true 는 예전에 뺀 줄이라 취소선으로 보여 준다.
    줄마다 따로 저장해서 둘이 동시에 체크해도 서로 지워지지 않는다. 점검사항은 저장하지 않고 이 목록에서 찾아 보여 준다. */
 const CKT={
   "특강비":[["기타소득 지급내역서","주민등록번호/통장사본/금액 등 일치 여부 확인"],["신분증","성명 일치 여부 확인"],["통장사본","성명 일치 여부 확인"],["이력서","이력서 내용에 재직중인 회사명 기재"],["재직증명서(건강보험득실확인서 등)","강의일자 기준 6개월 이내(권장)"],["개인정보수집·이용동의서","강의 일자 이전 날짜인지 확인 필요"],["성범죄경력조회동의서","강의 일자 이전 날짜인지 확인 필요"],["성범죄결과통보문","강의 일자 이전 날짜인지 확인 필요"],["강의확인서","강의 날짜/강의실 등 확인"],["강의자료","강의 자료와 강의 주제 일치 여부 확인"],["강의사진","결과보고서와 인원수 확인"],["참석자 서명록","결과보고서와 인원수 확인"],["결과보고서","강의 날짜/참석자 수/금액 등 확인"],["예산청구서","금액/날짜 확인"],["추진 계획 알림","금액/날짜 확인"],["추진 계획 보고","금액/날짜 확인"],["추진계획서","금액/날짜 확인"]],
@@ -335,10 +336,10 @@ const CKT={
 };
 /* 모든 비목의 맨 위에는 '지출결의서'가 있다. 이미 비목을 고른 서류에도 붙는다 (직접 더해 둔 것이 있으면 그대로 쓴다) */
 const CKTOP="지출결의서";
-function ckTop(ck){return Object.keys(ck).some(k=>k!=="top"&&ck[k]&&ck[k].n===CKTOP&&!ck[k].x)?ck:Object.assign({},ck,{top:Object.assign({},ck.top,{n:CKTOP,o:-1})})}
+function ckTop(ck){return Object.keys(ck).some(k=>k!=="top"&&ck[k]&&ck[k].n===CKTOP&&!ck[k].del)?ck:Object.assign({},ck,{top:Object.assign({},ck.top,{n:CKTOP,o:-1})})}
 const CKS={ok:"확인",re:"재검토",no:"해당 없음"};
 const ckOpen=new Set();
-function ckRows(d){const c=d.ck||{};return Object.keys(c).filter(k=>c[k]&&c[k].n&&!c[k].x).map(k=>Object.assign({},c[k],{id:k})).sort((x,y)=>(x.o||0)-(y.o||0))}
+function ckRows(d){const c=d.ck||{};return Object.keys(c).filter(k=>c[k]&&c[k].n&&!c[k].del).map(k=>Object.assign({},c[k],{id:k},c[k].x?{s:"no"}:{})).sort((x,y)=>(x.o||0)-(y.o||0))}
 function ckCount(d){const r=ckRows(d).filter(i=>i.s!=="no");return {ok:r.filter(i=>i.s==="ok").length,re:r.filter(i=>i.s==="re").length,all:r.length}}
 function ckHint(cat,n){const t=(CKT[cat]||[]).find(x=>x[0]===n);return t&&t[1]||""}
 function ckMeter(d){const c=ckCount(d);return '<span class="ckm"><span class="ckbar"><i style="width:'+(c.all?Math.round(c.ok/c.all*100):0)+'%"></i></span><span><b>'+c.ok+"</b>/"+c.all+"</span></span>"}
@@ -351,7 +352,7 @@ function ckPut(d,id,p){                        /* 줄 하나의 일부만 저장
 function ckSetCat(d,cat){
   const old=ckRows(d),t0=old.find(x=>x.id==="top"),ck=ckTop(t0?{top:Object.assign({},t0.s?{s:t0.s}:{},t0.m?{m:t0.m}:{})}:{});
   CKT[cat].forEach((t,i)=>{const o=old.find(x=>x.n===t[0]),r={n:t[0],o:i};if(o){if(o.s)r.s=o.s;if(o.m)r.m=o.m}ck["r"+i]=r});
-  old.filter(x=>x.own).forEach((x,i)=>{const r=Object.assign({},x,{o:100+i});delete r.id;ck[x.id]=r;if(x.n===CKTOP)delete ck.top});
+  old.filter(x=>x.own).forEach((x,i)=>{const r=Object.assign({},x,{o:100+i});delete r.id;delete r.x;ck[x.id]=r;if(x.n===CKTOP)delete ck.top});
   /* 검토 사항에 넣어 둔 줄의 연결도 새 줄로 옮긴다 */
   const items=d.items.map(t=>{const o=t.ck&&old.find(x=>x.id===t.ck);if(!o)return t;const k=Object.keys(ck).find(k=>ck[k].n===o.n),n=Object.assign({},t);if(k)n.ck=k;else delete n.ck;return n});
   d.ck=ck;d.ckCat=cat;d.items=items;patch("docs",d.id,{ck:ck,ckCat:cat,items:items});
@@ -361,15 +362,16 @@ function ckCats(cur){return '<div class="cats" role="group" aria-label="비목 �
 function ckHtml(d){
   if(!d.ckCat)return d.done?"":'<div class="ck pick"><div class="ck-h"><h4>제출 서류</h4><span class="hint">비목을 고르면 확인할 서류가 나와요</span></div>'+ckCats("")+"</div>";
   const n=ckUnsent(d).length,re=ckCount(d).re;
-  let h='<div class="ck"><div class="ck-h"><h4>제출 서류</h4><span class="cat">'+esc(d.ckCat)+'</span><button type="button" class="link" data-act="ckchg" aria-expanded="'+!!ui.ckChg+'">비목 바꾸기</button>'+ckMeter(d)+"</div>"+(ui.ckChg?ckCats(d.ckCat):"")+"<ul>";
+  let h='<div class="ck"><div class="ck-h"><h4>제출 서류</h4><span class="cat">'+esc(d.ckCat)+'</span><button type="button" class="link" data-act="ckchg" aria-expanded="'+!!ui.ckChg+'">비목 바꾸기</button><button type="button" class="ghost cka" data-act="ckadd">+ 서류 추가</button>'+ckMeter(d)+"</div>"+(ui.ckChg?ckCats(d.ckCat):"")+"<ul>";
   ckRows(d).forEach(r=>{const t=ckHint(d.ckCat,r.n),id=esc(r.id);
-    h+='<li class="'+(r.s||"")+'"><div class="ck-r"><span class="nm">'+esc(r.n)+(t?"<small>"+esc(t)+"</small>":"")+'</span><span class="s3" role="group" aria-label="'+esc(r.n)+' 상태">'+
+    h+='<li class="'+(r.s||"")+'"><div class="ck-r"><span class="nm">'+esc(r.n)+(r.own?' <em class="own">추가</em>':"")+(t?"<small>"+esc(t)+"</small>":"")+'</span><span class="s3" role="group" aria-label="'+esc(r.n)+' 상태">'+
       Object.keys(CKS).map(k=>'<button type="button" class="'+k+'" data-act="cks" data-id="'+id+'" data-k="'+k+'" aria-pressed="'+(r.s===k)+'">'+CKS[k]+"</button>").join("")+
-      '</span><button type="button" class="mb'+(r.m?" has":"")+'" data-act="ckm" data-id="'+id+'" title="메모" aria-label="'+esc(r.n)+' 메모">'+MEMOIC+'</button><button type="button" class="x" data-act="ckx" data-id="'+id+'" title="이 서류 빼기" aria-label="'+esc(r.n)+' 빼기">'+XICON+"</button></div>"+
-      (r.m||r.s==="re"||ckOpen.has(r.id)?'<input type="text" class="ckmemo" data-ck="'+id+'" value="'+esc(r.m||"")+'" maxlength="200" placeholder="무엇을 다시 봐야 하는지 적기" aria-label="'+esc(r.n)+' 메모">':"")+"</li>"});
-  return h+'</ul><form class="ck-f" id="ckForm" autocomplete="off"><input type="text" id="ckNew" maxlength="60" placeholder="서류 더하기" aria-label="더할 서류 이름"><button type="submit" class="ghost">더하기</button>'+
+      '</span><button type="button" class="mb'+(r.m?" has":"")+'" data-act="ckm" data-id="'+id+'" title="메모" aria-label="'+esc(r.n)+' 메모">'+MEMOIC+'</button><button type="button" class="x" data-act="ckx" data-id="'+id+'" aria-pressed="'+(r.s==="no")+'" title="'+(r.s==="no"?"다시 살리기":"취소선 긋기 (해당 없음)")+'" aria-label="'+esc(r.n)+(r.s==="no"?" 다시 살리기":" 취소선 긋기")+'">'+(r.s==="no"?BACKIC:XICON)+"</button></div>"+
+      (r.m||r.s==="re"||ckOpen.has(r.id)?'<input type="text" class="ckmemo" data-ck="'+id+'" value="'+esc(r.m||"")+'" maxlength="200" placeholder="무엇을 다시 봐야 하는지 적기" aria-label="'+esc(r.n)+' 메모">':"")+(r.own&&r.s==="no"?'<button type="button" class="link ckdel" data-act="ckdel" data-id="'+id+'">직접 추가한 서류예요. 목록에서 완전히 지우기</button>':"")+"</li>"});
+  return h+'</ul><form class="ck-f" id="ckForm" autocomplete="off"><input type="text" id="ckNew" maxlength="60" placeholder="더 필요한 증빙서류 이름 적기" aria-label="추가할 서류 이름"><button type="submit" class="ghost">추가</button>'+
     (re?'<button type="button" class="ghost send" data-act="cksend"'+(n?"":" disabled")+">"+(n?"재검토 "+n+"건 검토 사항에 넣기":"검토 사항에 모두 넣음")+"</button>":"")+"</form></div>";
 }
+const BACKIC='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5h6.5a3.5 3.5 0 0 1 0 7H6M5.5 4 3 6.5 5.5 9"/></svg>';
 const MEMOIC='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3h11v7.5L10 13.5H2.5zM5 6h6M5 8.8h3.5"/></svg>';
 
 /* ---------- 부서 고르기: 칸을 누르면 전체가, 적으면 맞는 부서만 뜬다 ---------- */
@@ -1028,10 +1030,13 @@ document.addEventListener("click",e=>{
     case "ckcat":d=docOf(ui.open);if(!d||!CKT[b.dataset.k])break;ui.ckChg=false;if(d.ckCat===b.dataset.k){renderSheet();break}
       {const was={ck:d.ck,ckCat:d.ckCat,items:d.items},did=d.id;ckSetCat(d,b.dataset.k);logDoc("edit",d);renderAll();
       if(was.ckCat)toast("비목을 "+b.dataset.k+ro(b.dataset.k)+" 바꿨어요.",()=>{const n=docOf(did);if(n){Object.assign(n,was);patch("docs",did,was);renderAll()}})}break;
-    case "cks":d=docOf(ui.open);x=d&&(d.ck||{})[id];if(x){const s=x.s===b.dataset.k?"":b.dataset.k;patch("docs",d.id,ckPut(d,id,{s:s}));logDoc("edit",d);renderAll();
+    case "cks":d=docOf(ui.open);x=d&&(d.ck||{})[id];if(x){const s=(x.x?"no":x.s)===b.dataset.k?"":b.dataset.k;patch("docs",d.id,ckPut(d,id,Object.assign({s:s},x.x?{x:false}:{})));logDoc("edit",d);renderAll();
       x=$("sheet").querySelector(s==="re"?'[data-ck="'+id+'"]':'[data-act="cks"][data-id="'+id+'"][data-k="'+b.dataset.k+'"]');if(x)x.focus()}break;
     case "ckm":ckOpen.add(id);renderSheet();x=$("sheet").querySelector('[data-ck="'+id+'"]');if(x)x.focus();break;
-    case "ckx":d=docOf(ui.open);x=d&&(d.ck||{})[id];if(x){const did=d.id;patch("docs",did,ckPut(d,id,{x:true}));logDoc("edit",d);renderAll();toast("'"+x.n+"'을(를) 뺐어요.",()=>{const n=docOf(did);if(n){patch("docs",did,ckPut(n,id,{x:false}));renderAll()}})}break;
+    case "ckx":d=docOf(ui.open);x=d&&(d.ck||{})[id];if(x){const s=x.x||x.s==="no"?"":"no";patch("docs",d.id,ckPut(d,id,Object.assign({s:s},x.x?{x:false}:{})));logDoc("edit",d);renderAll();
+      x=$("sheet").querySelector('[data-act="ckx"][data-id="'+id+'"]');if(x)x.focus()}break;
+    case "ckdel":d=docOf(ui.open);x=d&&(d.ck||{})[id];if(x&&x.own){const did=d.id;patch("docs",did,ckPut(d,id,{del:true}));logDoc("edit",d);renderAll();toast("'"+x.n+"' 줄을 지웠어요.",()=>{const n=docOf(did);if(n){patch("docs",did,ckPut(n,id,{del:false}));renderAll()}})}break;
+    case "ckadd":x=$("ckNew");if(x){x.scrollIntoView({block:"center"});x.focus()}break;
     case "cksend":d=docOf(ui.open);if(d){const l=ckUnsent(d);if(!l.length)break;d.items=d.items.concat(l.map(r=>({id:uid(),sec:"first",text:r.n+(r.m?": "+r.m:" 재검토"),by:ui.name,ok:false,ck:r.id})));patch("docs",d.id,{items:d.items});logDoc("item",d);renderAll();toast("검토 사항에 "+l.length+"건을 넣었어요.")}break;
     case "dept":pickDept(b.dataset.k);$("fDept").focus();hideDepts();break;
     case "fst":ui.fSt=b.dataset.k;renderList();x=$("filt").querySelector('[data-act="fst"][aria-pressed="true"]');if(x)x.focus();break;
