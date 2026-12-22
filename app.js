@@ -354,7 +354,7 @@ function renderList(){
 }
 
 /* ---------- 제출 서류 체크리스트 (지출결의서) ----------
-   비목을 고르면 아래 목록이 서류에 붙는다. d.ck = {줄id:{n:서류 이름, s:ok|re|no, m:메모, d:손으로 적는 날짜, o:순서, own:직접 더한 줄, del:지운 줄}}
+   비목을 고르면 아래 목록이 서류에 붙는다. d.ck = {줄id:{n:서류 이름, s:ok|re|no, m:메모, d:손으로 적는 날짜, d1·d2·d3:발의·납품·청구일(지출결의서와 검수조서), o:순서, own:직접 더한 줄, del:지운 줄}}
    × 는 지우지 않고 해당 없음(취소선)으로 바꾼다. x:true 는 예전에 뺀 줄이라 취소선으로 보여 준다.
    줄마다 따로 저장해서 둘이 동시에 체크해도 서로 지워지지 않는다. 점검사항은 저장하지 않고 이 목록에서 찾아 보여 준다. */
 const CKT={
@@ -389,8 +389,8 @@ function ckPut(d,id,p){                        /* 줄 하나의 일부만 저장
 }
 /* 비목을 바꿔도 이름이 같은 서류의 표시와 메모, 직접 더한 서류는 이어 간다 */
 function ckSetCat(d,cat){
-  const old=ckRows(d),t0=old.find(x=>x.id==="top"),ck=ckTop(t0?{top:Object.assign({},t0.s?{s:t0.s}:{},t0.m?{m:t0.m}:{},t0.d?{d:t0.d}:{})}:{});
-  CKT[cat].forEach((t,i)=>{const o=old.find(x=>x.n===t[0]),r={n:t[0],o:i};if(o){if(o.s)r.s=o.s;if(o.m)r.m=o.m;if(o.d)r.d=o.d}ck["r"+i]=r});
+  const old=ckRows(d),t0=old.find(x=>x.id==="top"),ck=ckTop(t0?{top:Object.assign({},t0.s?{s:t0.s}:{},t0.m?{m:t0.m}:{},D3.concat([["d"]]).reduce((q,k)=>{if(t0[k[0]])q[k[0]]=t0[k[0]];return q},{}))}:{});
+  CKT[cat].forEach((t,i)=>{const o=old.find(x=>x.n===t[0]),r={n:t[0],o:i};if(o){if(o.s)r.s=o.s;if(o.m)r.m=o.m;D3.concat([["d"]]).forEach(k=>{if(o[k[0]])r[k[0]]=o[k[0]]})}ck["r"+i]=r});
   old.filter(x=>x.own).forEach((x,i)=>{const r=Object.assign({},x,{o:100+i});delete r.id;delete r.x;ck[x.id]=r;if(x.n===CKTOP)delete ck.top});
   /* 검토 사항에 넣어 둔 줄의 연결도 새 줄로 옮긴다 */
   const items=d.items.map(t=>{const o=t.ck&&old.find(x=>x.id===t.ck);if(!o)return t;const k=Object.keys(ck).find(k=>ck[k].n===o.n),n=Object.assign({},t);n.ck=k||null;return n});
@@ -432,10 +432,12 @@ function ckHtml(d){
   if(!d.ckCat)return d.done?"":ckPick(d);
   const n=ckUnsent(d).length,left=ckRows(d).filter(r=>!r.s).length;
   let h='<div class="ck"><div class="ck-h"><h4>제출 서류</h4><span class="cat">'+esc(d.ckCat)+'</span><button type="button" class="link" data-act="ckchg" aria-expanded="'+!!ui.ckChg+'">비목 바꾸기</button><button type="button" class="ghost cka" data-act="ckadd">+ 서류 추가</button>'+ckMeter(d)+"</div>"+(ui.ckChg?ckCats(d.ckCat):"")+"<ul>";
+  const mk=dateMarks(d),inp=(r,k,lab)=>'<input type="text" class="ckd'+(mk[r.id+":"+k]?" "+mk[r.id+":"+k]:"")+'" data-ckd="'+esc(r.id)+'" data-dk="'+k+'" value="'+esc(r[k]||"")+'" maxlength="30" placeholder="날짜" autocomplete="off" title="'+esc(r[k]||"서류에 적힌 "+lab+" 적기")+'" aria-label="'+esc(r.n)+" "+lab+'">';
   ckRows(d).forEach(r=>{const t=ckHint(d.ckCat,r.n),id=esc(r.id);
-    h+='<li data-key="ck-'+id+'" class="'+(r.s||"")+'"><div class="ck-r"><span class="nm">'+esc(r.n)+(r.own?' <em class="own">추가</em>':"")+(t?"<small>"+esc(t)+"</small>":"")+'</span><input type="text" class="ckd" data-ckd="'+id+'" value="'+esc(r.d||"")+'" maxlength="30" placeholder="날짜" autocomplete="off" title="'+esc(r.d||"서류에 적힌 날짜 적기")+'" aria-label="'+esc(r.n)+' 날짜"><span class="s3" role="group" aria-label="'+esc(r.n)+' 상태">'+
+    h+='<li data-key="ck-'+id+'" class="'+(r.s||"")+'"><div class="ck-r"><span class="nm">'+esc(r.n)+(r.own?' <em class="own">추가</em>':"")+(t?"<small>"+esc(t)+"</small>":"")+'</span>'+(has3(r)?"":inp(r,"d","날짜"))+'<span class="s3" role="group" aria-label="'+esc(r.n)+' 상태">'+
       Object.keys(CKS).map(k=>'<button type="button" class="'+k+'" data-act="cks" data-id="'+id+'" data-k="'+k+'" aria-pressed="'+(r.s===k)+'">'+CKS[k]+"</button>").join("")+
       '</span><button type="button" class="mb'+(r.m?" has":"")+'" data-act="ckm" data-id="'+id+'" title="메모" aria-label="'+esc(r.n)+' 메모">'+MEMOIC+'</button><button type="button" class="x" data-act="ckx" data-id="'+id+'" aria-pressed="'+(r.s==="no")+'" title="'+(r.s==="no"?"다시 살리기":"취소선 긋기 (해당 없음)")+'" aria-label="'+esc(r.n)+(r.s==="no"?" 다시 살리기":" 취소선 긋기")+'">'+(r.s==="no"?BACKIC:XICON)+"</button></div>"+
+      (has3(r)?'<div class="ckd3">'+D3.concat(r.d?[["d","작성"]]:[]).map(k=>'<label data-key="'+id+"-"+k[0]+'"><span>'+k[1]+"</span>"+inp(r,k[0],k[1]+"일")+"</label>").join("")+"</div>":"")+
       (ckOpen.has(r.id)||(r.s==="re"&&!r.m)?'<div class="ckmw"><input type="text" class="ckmemo" data-ck="'+id+'" value="'+esc(r.m||"")+'" maxlength="200" placeholder="무엇을 다시 봐야 하는지 적기" aria-label="'+esc(r.n)+' 메모"><button type="button" class="btn" data-act="ckmok" data-id="'+id+'">등록</button></div>':
         r.m?'<button type="button" class="ckmt" data-act="ckm" data-id="'+id+'" title="눌러서 고치기"><span>'+esc(r.m)+'</span><small>고치기</small></button>':"")+(r.own&&r.s==="no"?'<button type="button" class="link ckdel" data-act="ckdel" data-id="'+id+'">직접 추가한 서류예요. 목록에서 완전히 지우기</button>':"")+"</li>"});
   return h+"</ul>"+(left?'<div class="ck-all"><button type="button" class="ghost" data-act="ckall">'+(left===ckRows(d).length?"서류 ":"남은 서류 ")+left+"개 모두 확인</button></div>":"")+'<form class="ck-f" id="ckForm" autocomplete="off"><input type="text" id="ckNew" maxlength="60" placeholder="더 필요한 증빙서류 이름 적기" aria-label="추가할 서류 이름"><button type="submit" class="ghost">추가</button>'+
@@ -443,6 +445,55 @@ function ckHtml(d){
 }
 const BACKIC='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5h6.5a3.5 3.5 0 0 1 0 7H6M5.5 4 3 6.5 5.5 9"/></svg>';
 const MEMOIC='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3h11v7.5L10 13.5H2.5zM5 6h6M5 8.8h3.5"/></svg>';
+
+/* ---------- 서류 날짜 ----------
+   지출결의서와 검수조서는 발의·납품·청구일을 따로 적는다. 작성일은 중요하지 않아 칸을 두지 않고, 예전에 적어 둔 값(d)만 '작성'으로 보여 준다.
+   흐름: 추진 계획 보고 → 알림 → 견적 → 계약 → 지출. 같은 날은 괜찮은 것으로 본다.
+   bad 확정된 기준을 어긴 것 / tip 상황에 따라 괜찮을 수 있는 것(견적서가 계획보다 빠름, 예산청구서) */
+const D3=[["d1","발의"],["d2","납품"],["d3","청구"]];
+const has3=r=>/^(지출결의서|검수조서)$/.test(String(r.n).trim());
+function ckDate(r){return has3(r)?D3.concat([["d","작성"]]).filter(k=>r[k[0]]).map(k=>k[1]+" "+r[k[0]]).join(" · "):r.d||""}
+/* 손으로 적은 날짜를 읽는다: 12/8, 12.8, 2026.12.8, 12월 8일, 12/3~12/5, 1208. 해를 안 적었으면 처리일자에서 45일 뒤까지 중 가장 가까운 지난 날로 본다 */
+function dspan(v,base){
+  let t=String(v||"").normalize("NFKC").replace(/(^|\D)(20\d\d|2[4-9])?(0[1-9]|1[0-2])([0-3]\d)(?!\d)/g,(m,p,y,mo,d)=>p+(y?y+".":"")+mo+"."+d);
+  const b=parse(/^\d{4}-\d\d-\d\d$/.test(base||"")?base:TODAY),lim=ymd(new Date(b.getFullYear(),b.getMonth(),b.getDate()+45)),l=[];
+  t.replace(/(?:(20\d\d|2[4-9])\s*[.\/년-]\s*)?(\d{1,2})\s*[.\/월-]\s*(\d{1,2})(?!\d)/g,(m,y,mo,d)=>{
+    if(+mo<1||+mo>12||+d<1||+d>31)return m;
+    if(y)l.push((y.length===2?"20"+y:y)+"-"+pad(+mo)+"-"+pad(+d));
+    else{let k=b.getFullYear()+1,s;do{s=k+"-"+pad(+mo)+"-"+pad(+d);k--}while(s>lim);l.push(s)}
+    return m});
+  if(!l.length)return null;l.sort();const e=l[l.length-1],f=s=>(s.slice(0,4)===String(b.getFullYear())?"":s.slice(0,4)+"/")+ +s.slice(5,7)+"/"+ +s.slice(8);
+  return {s:l[0],e:e,t:f(l[0])+(e===l[0]?"":"~"+f(e))};
+}
+function josa(n,a,b){const c=String(n).replace(/\([^)]*\)|\s/g,"").slice(-1).charCodeAt(0)-0xAC00;return c>=0&&c<11172&&c%28?a:b}
+function dateCheck(d){
+  const out=[],rows=ckRows(d).filter(r=>r.s!=="no"),get=(r,k,lab)=>{const s=dspan(r[k],d.date);return s?Object.assign(s,{n:r.n+(lab?" "+lab:""),k:r.id+":"+k}):null};
+  const pick=re=>rows.filter(r=>re.test(r.n)&&!has3(r)).map(r=>get(r,"d")).filter(Boolean),one=(n,k,lab)=>{const r=rows.find(r=>String(r.n).trim()===n);return r?get(r,k,lab):null};
+  const w=x=>x.n+"("+x.t+")",later=(x,y)=>x.s>y.e,add=(lv,t,...xs)=>out.push({lv:lv,t:t,k:xs.map(x=>x.k)});
+  const late=(x,y,lv)=>{if(later(x,y))add(lv||"bad",w(x)+josa(x.n,"이","가")+" "+w(y)+"보다 늦어요",x,y)},early=(x,y,lv)=>{if(later(y,x)){add(lv||"bad",w(x)+josa(x.n,"이","가")+" "+w(y)+"보다 빨라요",x,y);return true}};
+  const first=l=>l.slice().sort((x,y)=>x.s<y.s?-1:1)[0];      /* '최초 계획 보고'를 따로 더해 두었으면 가장 빠른 것으로 본다 */
+  const rep=first(pick(/계획.*보고/)),not=first(pick(/계획.*알림/)),est=pick(/견적서/),con=pick(/계약서/),del=pick(/거래명세서/),tax=pick(/계산서/),bud=pick(/^예산청구서/);
+  const ins=one("검수조서","d2","납품일"),c1=one("지출결의서","d3","청구일"),c2=one("지출결의서","d","작성일"),pay=c1&&c2?(c2.e>c1.e?c2:c1):c1||c2;
+  if(rep&&not&&rep.k!==not.k)early(not,rep);
+  [rep,not].forEach((p,i,l)=>{if(p&&!(i&&l[0]&&l[0].k===p.k))con.concat(del).forEach(x=>late(p,x))});
+  est.forEach(e=>{con.concat(del).forEach(x=>late(e,x));if(!(rep&&early(e,rep,"tip"))&&not)early(e,not,"tip")});
+  if(ins)del.forEach(x=>{if(later(ins,x)||later(x,ins))add("bad",w(ins)+"과 거래명세서 발행일("+x.t+")이 달라요",ins,x)});
+  tax.forEach(t=>del.forEach(x=>early(t,x)));
+  bud.forEach(b=>{if(rep)early(b,rep,"tip");del.forEach(x=>late(b,x,"tip"))});
+  if(pay){const l=rows.filter(r=>!has3(r)&&!/^예산청구서/.test(r.n)).map(r=>get(r,"d")).concat([ins]).filter(x=>x&&later(x,pay));
+    if(l.length)add("bad",l.map(w).join(", ")+josa(l[l.length-1].n,"이","가")+" "+w(pay)+"보다 늦어요",pay,...l)}
+  return out.sort((x,y)=>(x.lv==="tip")-(y.lv==="tip"));
+}
+function warnHtml(d){
+  const l=d.ckCat?dateCheck(d):[],n=l.filter(x=>x.lv==="bad").length;
+  return '<div class="dwarn'+(n?" bad":"")+'" id="ckWarn"'+(l.length?"":" hidden")+">"+(l.length?"<h4>"+(n?"날짜가 안 맞아요 <b>"+n+"</b>":"날짜 참고")+"</h4><ul>"+l.map(x=>'<li class="'+x.lv+'">'+(x.lv==="tip"?"<i>참고</i>":"")+"<span>"+esc(x.t)+(x.lv==="tip"?". 상황에 따라 괜찮을 수 있어요":"")+"</span></li>").join("")+"</ul>":"")+"</div>";
+}
+function dateMarks(d){const m={};dateCheck(d).forEach(x=>x.k.forEach(k=>{if(m[k]!=="bad")m[k]=x.lv}));return m}
+/* 날짜를 적고 칸을 떠나면 다시 그리지 않고 표시만 바꾼다 */
+function paintDates(){
+  const d=docOf(ui.open),b=$("ckWarn");if(!d||!b)return;b.outerHTML=warnHtml(d);const m=dateMarks(d);
+  $("sheet").querySelectorAll(".ckd").forEach(n=>{const k=m[n.dataset.ckd+":"+(n.dataset.dk||"d")];n.classList.toggle("bad",k==="bad");n.classList.toggle("tip",k==="tip")});
+}
 
 /* ---------- 부서에 보낼 글 ----------
    아직 고치지 않은 검토 사항만 모아 글로 만들고 복사한다. 노란 메모와 확인한 서류의 메모는 내부용이라 넣지 않는다.
@@ -499,7 +550,7 @@ function morph(a,b,act){
 function renderSheet(remote){
   const d=docOf(ui.open);
   if(!d){if(ui.open&&!loaded("docs"))return;ui.open=null;sheetFor=null;$("scrim").hidden=true;document.documentElement.style.overflow=panelOn()?"hidden":"";return}
-  const same=sheetFor===d.id,keep={},body0=$("sheet").querySelector(".sheet-body"),top0=same&&body0?body0.scrollTop:0;
+  const same=sheetFor===d.id,keep={},body0=$("sheet").querySelector(".sheet-body"),top0=same&&body0?body0.scrollTop:0,tb0=same&&$("sheet").querySelector(".tb"),topB=tb0?tb0.scrollTop:0;
   if(same)ADDS.forEach(k=>{const n=$("add-"+k);if(n)keep[k]=n.value});
   sheetFor=d.id;
   /* 간단 양식은 프로그램 칸을 숨긴다(적어 둔 값은 지우지 않음). 예전에 마감을 적어 둔 건만 마감 칸을 보여 줘서 고치거나 지울 수 있게 한다 */
@@ -518,7 +569,7 @@ function renderSheet(remote){
   (sim&&!d.due&&!d.dueT?"":'<div class="fld"><label for="fDueT">마감 시간</label><input id="fDueT" data-f="dueT" type="time" value="'+esc(d.dueT)+'"></div>')+
   '<button type="button" class="calrow'+(d.cal?" on":"")+'" data-act="cal" aria-pressed="'+!!d.cal+'"><span class="box">'+CHECK+'</span><span class="ct">달력에 표시<small id="calHint">'+calHint(d)+'</small></span></button>'+
   '<div class="dpick" id="dpick" role="group" aria-label="부서 고르기" hidden></div></div>'+
-  (d.type==="exp"?'<div class="amts">'+AMT.map(k=>'<div class="fld"><label for="f-'+k[0]+'">'+k[1]+'</label><input id="f-'+k[0]+'" data-f="'+k[0]+'" type="text" inputmode="numeric" value="'+esc(d[k[0]])+'" maxlength="20" placeholder="원" autocomplete="off"></div>').join("")+"</div>":"")+'</div>'+(d.type==="exp"?'<div class="tc">'+ckHtml(d)+"</div>":"")+'<div class="tb">';
+  (d.type==="exp"?'<div class="amts">'+AMT.map(k=>'<div class="fld"><label for="f-'+k[0]+'">'+k[1]+'</label><input id="f-'+k[0]+'" data-f="'+k[0]+'" type="text" inputmode="numeric" value="'+esc(d[k[0]])+'" maxlength="20" placeholder="원" autocomplete="off"></div>').join("")+"</div>":"")+'</div>'+(d.type==="exp"?'<div class="tc">'+ckHtml(d)+"</div>":"")+'<div class="tb">'+(d.type==="exp"?warnHtml(d):"");
   SECS.forEach(s=>{
     const its=d.items,ok=its.filter(i=>i.ok).length;
     h+='<div class="sec"><h4>'+s.name+(its.length?"<small>"+ok+"/"+its.length+"</small>":"")+(ok<its.length?'<button type="button" class="ghost sendb" data-act="sendmk">부서에 보낼 글 복사</button>':"")+'</h4>'+sendHtml()+'<ul class="items">';
@@ -538,11 +589,11 @@ function renderSheet(remote){
     const box=document.createElement("div");box.className=$("sheet").className;box.innerHTML=h;$("sheet").querySelectorAll("textarea").forEach(t=>t.removeAttribute("style"));
     morph($("sheet"),box,document.activeElement);
     if($("ckNew")&&!$("ckNew").value)$("ckNew").value=cn;ADDS.forEach(k=>{const n=$("add-"+k);if(n&&keep[k]&&!n.value)n.value=keep[k]});
-    fitAll();if(body0)body0.scrollTop=top0;return;
+    fitAll();if(body0)body0.scrollTop=top0;if(tb0)tb0.scrollTop=topB;return;
   }
   $("sheet").innerHTML=h;if(cn&&$("ckNew"))$("ckNew").value=cn;$("scrim").hidden=false;document.documentElement.style.overflow="hidden";
   ADDS.forEach(k=>{const n=$("add-"+k);if(n&&keep[k])n.value=keep[k]});
-  fitAll();const body1=$("sheet").querySelector(".sheet-body");if(body1&&top0)body1.scrollTop=top0;
+  fitAll();const body1=$("sheet").querySelector(".sheet-body");if(body1&&top0)body1.scrollTop=top0;if(topB)$("sheet").querySelector(".tb").scrollTop=topB;
 }
 const ADDS=["first","note"];let sheetFor=null;
 /* 여러 줄 입력칸 높이를 내용에 맞춘다 */
@@ -591,7 +642,7 @@ function exportRows(list){
   list.slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.title).localeCompare(String(b.title))).forEach(d=>{
     const base=[typeName(d.type),d.title,d.dept,d.program,d.date,d.due,STATUS[d.status]||"",d.done?"예":"아니오"];
     const lines=d.items.map(i=>["검토 사항",i.text,i.by||"",i.ok?"예":"아니오"])
-      .concat(ckRows(d).map(r=>["제출 서류 ("+d.ckCat+")",r.n+(r.d?" ("+r.d+")":"")+(r.m?": "+r.m:""),"",CKS[r.s]||"미확인"]))
+      .concat(ckRows(d).map(r=>["제출 서류 ("+d.ckCat+")",r.n+(ckDate(r)?" ("+ckDate(r)+")":"")+(r.m?": "+r.m:""),"",CKS[r.s]||"미확인"]))
       .concat(amtText(d)?[["금액",amtText(d),"",""]]:[])
       .concat(d.memo?[["메모",d.memo,"",""]]:[])
       .concat(d.notes.map(n=>["메모",n.text,n.by||"",""]));
@@ -825,7 +876,7 @@ function searchHtml(){
   const has=s=>{const l=norm(s);return ts.some(t=>l.indexOf(t)>=0)},docs=[];
   S.docs.forEach(d=>{
     const f=[["",d.title],["부서",d.dept],["프로그램",d.program],["비목",d.ckCat],["금액",amtText(d)]]
-      .concat(ckRows(d).filter(r=>r.m||r.d).map(r=>["제출 서류",r.n+(r.d?" ("+r.d+")":"")+(r.m?": "+r.m:"")]))
+      .concat(ckRows(d).filter(r=>r.m||ckDate(r)).map(r=>["제출 서류",r.n+(ckDate(r)?" ("+ckDate(r)+")":"")+(r.m?": "+r.m:"")]))
       .concat(d.items.map(i=>["검토 사항",i.text]))
       .concat(d.memo?[["메모",d.memo]]:[]).concat(d.notes.map(n=>["메모",n.text]));
     const all=norm(f.map(x=>x[1]).concat([d.by,d.eby]).join("\n"));
@@ -1240,7 +1291,7 @@ document.addEventListener("input",e=>{
   if(t.tagName==="TEXTAREA"&&$("sheet").contains(t))fit(t);
   if(t.id==="sendTx"){ui.send=t.value;return}
   if(ds.it||ds.note){editLine(t,false);return}
-  if(ds.ckd){const d=docOf(ui.open);if(d&&(d.ck||{})[ds.ckd]){patchLater("docs",d.id,ckPut(d,ds.ckd,{d:t.value}));logDoc("edit",d)}return}
+  if(ds.ckd){const d=docOf(ui.open);if(d&&(d.ck||{})[ds.ckd]){patchLater("docs",d.id,ckPut(d,ds.ckd,{[ds.dk||"d"]:t.value}));logDoc("edit",d)}return}
   if(ds.ck){ckOpen.add(ds.ck);const d=docOf(ui.open);if(d&&(d.ck||{})[ds.ck]){patchLater("docs",d.id,ckPut(d,ds.ck,{m:t.value}));logDoc("edit",d)}return}
   const f=ds.f;if(!f)return;
   const d=docOf(ui.open);if(!d)return;
@@ -1253,7 +1304,7 @@ document.addEventListener("change",e=>{if(e.target.id==="fDeptSel"){ui.fDept=e.t
 document.addEventListener("focusin",e=>{if(e.target.id==="fDept")showDepts()});
 document.addEventListener("mousedown",e=>{if(e.target.closest("#dpick"))e.preventDefault();else if(e.target.id==="fDept"&&document.activeElement===e.target)showDepts()});
 document.addEventListener("focusout",e=>{if(e.target.id==="fDept"&&e.target.isConnected){setDept(deptFix(e.target.value));hideDepts()}});
-document.addEventListener("focusout",e=>{const ds=e.target.dataset||{};if(ds.it||ds.note)editLine(e.target,true);
+document.addEventListener("focusout",e=>{const ds=e.target.dataset||{};if(ds.ckd&&e.target.isConnected)paintDates();if(ds.it||ds.note)editLine(e.target,true);
   if(ds.memo){const m=S.memos.find(x=>x.id===ds.memo);if(m&&!m.text.trim()){S.memos=S.memos.filter(x=>x!==m);remove("memos",m.id);renderTabs()}else flush(ds.memo);setTimeout(()=>{if(ui.tab===MEMO)renderMemos()},0)}});
 document.addEventListener("focusin",e=>{if(e.target.id==="topQ"&&ui.q.trim())renderTopRes()});
 document.addEventListener("pointerdown",e=>{if(!$("topRes").hidden&&!e.target.closest("#topQw"))closeTopRes()});
