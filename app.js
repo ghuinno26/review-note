@@ -469,7 +469,7 @@ function josa(n,a,b){const c=String(n).replace(/\([^)]*\)|\s/g,"").slice(-1).cha
 function dateCheck(d){
   const out=[],rows=ckRows(d).filter(r=>r.s!=="no"),get=(r,k,lab)=>{const s=dspan(r[k],d.date);return s?Object.assign(s,{n:r.n+(lab?" "+lab:""),k:r.id+":"+k}):null};
   const pick=re=>rows.filter(r=>re.test(r.n)&&!has3(r)).map(r=>get(r,"d")).filter(Boolean),one=(n,k,lab)=>{const r=rows.find(r=>String(r.n).trim()===n);return r?get(r,k,lab):null};
-  const w=x=>x.n+"("+x.t+")",later=(x,y)=>x.s>y.e,add=(lv,t,...xs)=>out.push({lv:lv,t:t,k:xs.map(x=>x.k)});
+  const w=x=>x.n+"("+x.t+")",later=(x,y)=>x.s>y.e,add=(lv,t,...xs)=>out.push({lv:lv,t:t,k:xs.map(x=>x.k),id:t.slice(-3)+xs.map(x=>x.k).join("+")});
   const late=(x,y,lv)=>{if(later(x,y))add(lv||"bad",w(x)+josa(x.n,"이","가")+" "+w(y)+"보다 늦어요",x,y)},early=(x,y,lv)=>{if(later(y,x)){add(lv||"bad",w(x)+josa(x.n,"이","가")+" "+w(y)+"보다 빨라요",x,y);return true}};
   const first=l=>l.slice().sort((x,y)=>x.s<y.s?-1:1)[0];      /* '최초 계획 보고'를 따로 더해 두었으면 가장 빠른 것으로 본다 */
   const rep=first(pick(/계획.*보고/)),not=first(pick(/계획.*알림/)),est=pick(/견적서/),con=pick(/계약서/),del=pick(/거래명세서/),tax=pick(/계산서/),bud=pick(/^예산청구서/);
@@ -477,16 +477,29 @@ function dateCheck(d){
   if(rep&&not&&rep.k!==not.k)early(not,rep);
   [rep,not].forEach((p,i,l)=>{if(p&&!(i&&l[0]&&l[0].k===p.k))con.concat(del).forEach(x=>late(p,x))});
   est.forEach(e=>{con.concat(del).forEach(x=>late(e,x));if(!(rep&&early(e,rep,"tip"))&&not)early(e,not,"tip")});
-  if(ins)del.forEach(x=>{if(later(ins,x)||later(x,ins))add("bad",w(ins)+"과 거래명세서 발행일("+x.t+")이 달라요",ins,x)});
+  const diff=(x,y,yn)=>{if(later(x,y)||later(y,x))add("bad",w(x)+josa(x.n,"과","와")+" "+yn+"("+y.t+")"+josa(yn,"이","가")+" 달라요",x,y)};
+  if(ins){del.forEach(x=>diff(ins,x,"거래명세서 발행일"));
+    /* 식대비·다과비처럼 거래명세서가 없는 비목은 영수증 날짜와 견준다 */
+    if(!rows.some(r=>/거래명세서/.test(r.n)))pick(/^영수증/).forEach(x=>diff(ins,x,"영수증 날짜"))}
+  D3.forEach(k=>{const x=one("지출결의서",k[0],k[1]+"일"),y=one("검수조서",k[0],k[1]+"일");if(x&&y)diff(x,y,y.n)});
+  con.forEach(c=>del.forEach(x=>late(c,x)));
   tax.forEach(t=>del.forEach(x=>early(t,x)));
   bud.forEach(b=>{if(rep)early(b,rep,"tip");del.forEach(x=>late(b,x,"tip"))});
   if(pay){const l=rows.filter(r=>!has3(r)&&!/^예산청구서/.test(r.n)).map(r=>get(r,"d")).concat([ins]).filter(x=>x&&later(x,pay));
-    if(l.length)add("bad",l.map(w).join(", ")+josa(l[l.length-1].n,"이","가")+" "+w(pay)+"보다 늦어요",pay,...l)}
+    if(l.length){add("bad",l.map(w).join(", ")+josa(l[l.length-1].n,"이","가")+" "+w(pay)+"보다 늦어요",pay,...l);out[out.length-1].id="pay"}}
   return out.sort((x,y)=>(x.lv==="tip")-(y.lv==="tip"));
+}
+/* 안 맞는 날짜를 검토 사항에 넣기. 넣은 줄은 dk로 이어 두어, 날짜를 고쳤는데도 안 맞으면 같은 줄의 글만 바뀐다(손으로 고친 줄은 그대로) */
+function dwText(x){return "날짜 확인: "+x.t.replace(/늦어요$/,"늦음").replace(/빨라요$/,"빠름").replace(/달라요$/,"다름")}
+function dwLeft(d){return dateCheck(d).filter(x=>x.lv==="bad"&&!d.items.some(i=>i.text===dwText(x)||(i.dk===x.id&&i.text!==i.ct)))}
+function dwSend(d){
+  const l=dwLeft(d);if(!l.length)return 0;let nx=d.items;
+  l.forEach(x=>{const t=dwText(x),o=nx.find(i=>i.dk===x.id);nx=o?nx.map(i=>i===o?Object.assign({},i,{text:t,ct:t,ok:false}):i):nx.concat([{id:uid(),sec:"first",text:t,ct:t,dk:x.id,by:ui.name,ok:false}])});
+  patch("docs",d.id,putArr(d,"items",nx));logDoc("item",d);return l.length;
 }
 function warnHtml(d){
   const l=d.ckCat?dateCheck(d):[],n=l.filter(x=>x.lv==="bad").length;
-  return '<div class="dwarn'+(n?" bad":"")+'" id="ckWarn"'+(l.length?"":" hidden")+">"+(l.length?"<h4>"+(n?"날짜가 안 맞아요 <b>"+n+"</b>":"날짜 참고")+"</h4><ul>"+l.map(x=>'<li class="'+x.lv+'">'+(x.lv==="tip"?"<i>참고</i>":"")+"<span>"+esc(x.t)+(x.lv==="tip"?". 상황에 따라 괜찮을 수 있어요":"")+"</span></li>").join("")+"</ul>":"")+"</div>";
+  return '<div class="dwarn'+(n?" bad":"")+'" id="ckWarn"'+(l.length?"":" hidden")+">"+(l.length?"<h4>"+(n?"날짜가 안 맞아요 <b>"+n+"</b>":"날짜 참고")+"</h4><ul>"+l.map(x=>'<li class="'+x.lv+'">'+(x.lv==="tip"?"<i>참고</i>":"")+"<span>"+esc(x.t)+(x.lv==="tip"?". 상황에 따라 괜찮을 수 있어요":"")+"</span></li>").join("")+"</ul>"+(n?dwLeft(d).length?'<button type="button" class="ghost" data-act="dwsend">검토 사항에 넣기</button>':'<p class="in">검토 사항에 넣어 두었어요</p>':""):"")+"</div>";
 }
 function dateMarks(d){const m={};dateCheck(d).forEach(x=>x.k.forEach(k=>{if(m[k]!=="bad")m[k]=x.lv}));return m}
 /* 날짜를 적고 칸을 떠나면 다시 그리지 않고 표시만 바꾼다 */
@@ -1247,6 +1260,7 @@ document.addEventListener("click",e=>{
     case "memotick":x=S.memos.find(m=>m.id===id);if(x){x.done=!x.done;save("memos",id,{done:x.done});renderMemos(true);x=$("rows").querySelector('[data-act="memotick"][data-id="'+id+'"]');if(x)x.focus()}break;
     case "undone":d=docOf(id);if(d){d.done=false;patch("docs",id,{done:false});logDoc("undone",d);renderAll()}break;
     case "status":d=docOf(ui.open);if(d&&d.status!==b.dataset.k){d.status=b.dataset.k;patch("docs",d.id,{status:d.status});logDoc("status",d,{st:d.status});renderAll();if(d.status==="return")makeSend(d,"반송으로 바꾸고 부서에 보낼 글을 복사했어요.")}break;
+    case "dwsend":d=docOf(ui.open);if(d){x=dwSend(d);renderAll();if(x)toast("안 맞는 날짜 "+x+"건을 검토 사항에 넣었어요.")}break;
     case "sendmk":d=docOf(ui.open);if(d){commitDrafts(d);renderAll();if(!makeSend(d,"부서에 보낼 글을 복사했어요. 붙여넣기만 하면 돼요."))toast("보낼 검토 사항이 없어요.")}break;
     case "sendcopy":copyText($("sendTx").value,"고친 글을 복사했어요.");break;
     case "sendclose":ui.send="";renderSheet();break;
@@ -1302,7 +1316,7 @@ document.addEventListener("input",e=>{
 });
 document.addEventListener("change",e=>{if(e.target.id==="fDeptSel"){ui.fDept=e.target.value;renderList();const s=$("fDeptSel");if(s)s.focus()}});
 document.addEventListener("focusin",e=>{if(e.target.id==="fDept")showDepts()});
-document.addEventListener("mousedown",e=>{if(e.target.closest("#dpick"))e.preventDefault();else if(e.target.id==="fDept"&&document.activeElement===e.target)showDepts()});
+document.addEventListener("mousedown",e=>{if(e.target.closest("#dpick,[data-act=dwsend]"))e.preventDefault();else if(e.target.id==="fDept"&&document.activeElement===e.target)showDepts()});
 document.addEventListener("focusout",e=>{if(e.target.id==="fDept"&&e.target.isConnected){setDept(deptFix(e.target.value));hideDepts()}});
 document.addEventListener("focusout",e=>{const ds=e.target.dataset||{};if(ds.ckd&&e.target.isConnected)paintDates();if(ds.it||ds.note)editLine(e.target,true);
   if(ds.memo){const m=S.memos.find(x=>x.id===ds.memo);if(m&&!m.text.trim()){S.memos=S.memos.filter(x=>x!==m);remove("memos",m.id);renderTabs()}else flush(ds.memo);setTimeout(()=>{if(ui.tab===MEMO)renderMemos()},0)}});
