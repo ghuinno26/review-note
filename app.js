@@ -91,7 +91,7 @@ function shape(c,id,d){
     ?{type:"etc",title:"",status:"review",dept:"",program:"",date:"",reason:"",due:"",dueT:"",done:false,cal:false,memo:"",items:[],notes:[],ck:{},ckCat:"",by:"",eby:"",eat:0,ts:0}
     :{date:"",title:"",done:false,by:"",ts:0};
   const o=Object.assign(base,d,{id:id});
-  if(c==="docs"){if(!Array.isArray(o.items))o.items=[];if(!Array.isArray(o.notes))o.notes=[];if(!STATUS[o.status])o.status="review";if(!TYPES.some(t=>t.k===o.type))o.type="etc";o.cal=o.cal===true;o.dept=deptFix(o.dept);if(!o.ck||typeof o.ck!=="object")o.ck={};if(!CKT[o.ckCat])o.ckCat=""}
+  if(c==="docs"){if(!Array.isArray(o.items))o.items=[];if(!Array.isArray(o.notes))o.notes=[];if(!STATUS[o.status])o.status="review";if(!TYPES.some(t=>t.k===o.type))o.type="etc";o.cal=o.cal===true;o.dept=deptFix(o.dept);if(!o.ck||typeof o.ck!=="object")o.ck={};if(!CKT[o.ckCat])o.ckCat="";if(o.ckCat)o.ck=ckTop(o.ck)}
   if(pend[id])overlay(o,pend[id].patch);
   return o;
 }
@@ -333,6 +333,9 @@ const CKT={
   "외부용역비":[["세금계산서"],["사업자등록증"],["통장사본"],["거래명세서"],["검수조서"],["견적서"],["비교견적서(1)"],["비교견적서(2)"],["4대보험 완납 증명서"],["국세 완납 증명서"],["지방세 완납 증명서"],["계약서"],["계약보증서"],["하자보수증권"],["청렴서약서"],["수입인지"],["제안서 등"],["예산청구서"],["추진 계획 알림"],["추진 계획 보고"],["추진계획서"]],
   "시상금지원비":[["기타소득 지급내역서"],["신분증"],["통장사본"],["참석자 명단"],["선발 명단"],["활동 사진"],["평가표(총괄)"],["평가표(개별)"],["예산청구서"],["추진 계획 알림"],["추진 계획 보고"],["추진계획서"]]
 };
+/* 모든 비목의 맨 위에는 '지출결의서'가 있다. 이미 비목을 고른 서류에도 붙는다 (직접 더해 둔 것이 있으면 그대로 쓴다) */
+const CKTOP="지출결의서";
+function ckTop(ck){return Object.keys(ck).some(k=>k!=="top"&&ck[k]&&ck[k].n===CKTOP&&!ck[k].x)?ck:Object.assign({},ck,{top:Object.assign({},ck.top,{n:CKTOP,o:-1})})}
 const CKS={ok:"확인",re:"재검토",no:"해당 없음"};
 const ckOpen=new Set();
 function ckRows(d){const c=d.ck||{};return Object.keys(c).filter(k=>c[k]&&c[k].n&&!c[k].x).map(k=>Object.assign({},c[k],{id:k})).sort((x,y)=>(x.o||0)-(y.o||0))}
@@ -346,9 +349,9 @@ function ckPut(d,id,p){                        /* 줄 하나의 일부만 저장
 }
 /* 비목을 바꿔도 이름이 같은 서류의 표시와 메모, 직접 더한 서류는 이어 간다 */
 function ckSetCat(d,cat){
-  const old=ckRows(d),ck={};
+  const old=ckRows(d),t0=old.find(x=>x.id==="top"),ck=ckTop(t0?{top:Object.assign({},t0.s?{s:t0.s}:{},t0.m?{m:t0.m}:{})}:{});
   CKT[cat].forEach((t,i)=>{const o=old.find(x=>x.n===t[0]),r={n:t[0],o:i};if(o){if(o.s)r.s=o.s;if(o.m)r.m=o.m}ck["r"+i]=r});
-  old.filter(x=>x.own).forEach((x,i)=>{const r=Object.assign({},x,{o:100+i});delete r.id;ck[x.id]=r});
+  old.filter(x=>x.own).forEach((x,i)=>{const r=Object.assign({},x,{o:100+i});delete r.id;ck[x.id]=r;if(x.n===CKTOP)delete ck.top});
   /* 검토 사항에 넣어 둔 줄의 연결도 새 줄로 옮긴다 */
   const items=d.items.map(t=>{const o=t.ck&&old.find(x=>x.id===t.ck);if(!o)return t;const k=Object.keys(ck).find(k=>ck[k].n===o.n),n=Object.assign({},t);if(k)n.ck=k;else delete n.ck;return n});
   d.ck=ck;d.ckCat=cat;d.items=items;patch("docs",d.id,{ck:ck,ckCat:cat,items:items});
