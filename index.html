@@ -18,6 +18,7 @@
   --accent-soft:color-mix(in srgb,var(--accent) 12%,var(--paper));
   --t-plan:var(--p-plan); --t-plan-ink:var(--k-plan); --t-exp:var(--p-exp); --t-exp-ink:var(--k-exp); --t-bud:var(--p-bud); --t-bud-ink:var(--k-bud); --t-etc:var(--p-etc); --t-etc-ink:var(--k-etc); --t-etc2:var(--p-etc2); --t-etc2-ink:var(--k-etc2);
   --s-review:#E6EEFF; --s-review-ink:#2E57C7; --s-return:#FFE3E5; --s-return-ink:#C22F3B; --s-again:#FFF0CC; --s-again-ink:#8A5700;
+  --hl:#FFEA5C; --redpen:#E03A45; --redline:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 8' preserveAspectRatio='none'%3E%3Cpath d='M1 5.2C30 2.6 62 6.4 98 4.1S168 5.6 199 2.6' fill='none' stroke='%23E03A45' stroke-width='2.2' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
   --stick:#FFF6C8; --stick-ink:#6B5300; --sun:#D2485A; --sat:#3F6BD8; --shadow:0 1px 2px rgba(48,66,130,.06),0 8px 24px rgba(48,66,130,.07);
   --dw:400; --fb:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;
   --body:var(--fb); --display:"Gowun Dodum",var(--fb);
@@ -26,12 +27,12 @@
   --bg:color-mix(in srgb,var(--a) 6%,#141722); --paper:#1D2232; --ink:#E9ECF5; --muted:#9AA3B8; --line:#2D3450; --accent:color-mix(in srgb,var(--a) 48%,#fff); --on-accent:#141722; --ok:#5FD3A2; --on-ok:#10231B;
   --t-plan:color-mix(in srgb,var(--k-plan) 44%,#141722); --t-plan-ink:var(--p-plan); --t-exp:color-mix(in srgb,var(--k-exp) 44%,#141722); --t-exp-ink:var(--p-exp); --t-bud:color-mix(in srgb,var(--k-bud) 44%,#141722); --t-bud-ink:var(--p-bud); --t-etc:color-mix(in srgb,var(--k-etc) 44%,#141722); --t-etc-ink:var(--p-etc); --t-etc2:color-mix(in srgb,var(--k-etc2) 44%,#141722); --t-etc2-ink:var(--p-etc2);
   --s-review:#26386B; --s-review-ink:#C2D2FF; --s-return:#5A2530; --s-return-ink:#FFC4C9; --s-again:#54421A; --s-again-ink:#FFE2A1;
-  --stick:#3F3820; --stick-ink:#F3E3A6; --sun:#FF8E9B; --sat:#8FB0FF; --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.28);}}
+  --hl:#6E5F12; --stick:#3F3820; --stick-ink:#F3E3A6; --sun:#FF8E9B; --sat:#8FB0FF; --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.28);}}
 :root[data-theme="dark"]{color-scheme:dark;
   --bg:color-mix(in srgb,var(--a) 6%,#141722); --paper:#1D2232; --ink:#E9ECF5; --muted:#9AA3B8; --line:#2D3450; --accent:color-mix(in srgb,var(--a) 48%,#fff); --on-accent:#141722; --ok:#5FD3A2; --on-ok:#10231B;
   --t-plan:color-mix(in srgb,var(--k-plan) 44%,#141722); --t-plan-ink:var(--p-plan); --t-exp:color-mix(in srgb,var(--k-exp) 44%,#141722); --t-exp-ink:var(--p-exp); --t-bud:color-mix(in srgb,var(--k-bud) 44%,#141722); --t-bud-ink:var(--p-bud); --t-etc:color-mix(in srgb,var(--k-etc) 44%,#141722); --t-etc-ink:var(--p-etc); --t-etc2:color-mix(in srgb,var(--k-etc2) 44%,#141722); --t-etc2-ink:var(--p-etc2);
   --s-review:#26386B; --s-review-ink:#C2D2FF; --s-return:#5A2530; --s-return-ink:#FFC4C9; --s-again:#54421A; --s-again-ink:#FFE2A1;
-  --stick:#3F3820; --stick-ink:#F3E3A6; --sun:#FF8E9B; --sat:#8FB0FF; --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.28);}
+  --hl:#6E5F12; --stick:#3F3820; --stick-ink:#F3E3A6; --sun:#FF8E9B; --sat:#8FB0FF; --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.28);}
 :root[data-font="pretendard"]{--display:var(--fb);--dw:700}
 :root[data-font="gowun"]{--body:"Gowun Dodum",var(--fb);--display:var(--body);font-synthesis:none}
 :root[data-font="jua"]{--body:"Jua",var(--fb);--display:var(--body);font-synthesis:none}
@@ -96,8 +97,10 @@ window.__look={P:P,F:F,cur:look,apply:apply};
 .mm-it .tx{font-size:15.5px;line-height:1.55}
 .mm-by{padding-left:34px}
 .ev .pin{width:28px;height:28px}
-.ev.pinned .txt{color:var(--accent);font-weight:600}
-.mm-it.pinned .it:not(.on) .tx{color:var(--accent)}
+.ev.pinned .txt{font-weight:600}
+/* 메모는 글 대신 옆에 펜으로 세로줄을 긋는다 */
+.mm-it.pinned{position:relative}.mm-it.pinned::before{content:"";position:absolute;left:-10px;top:12px;bottom:12px;width:7px;border-radius:5px 3px 6px 2px;background:var(--hl);transform:rotate(-.6deg)}
+[data-pen="red"] .mm-it.pinned::before{width:3px;left:-8px;background:var(--redpen)}
 .mm-it .pin{width:28px;height:28px}
 .mm-by{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:2px}
 .mm-by .when{margin-top:0}
@@ -121,6 +124,7 @@ window.__look={P:P,F:F,cur:look,apply:apply};
 .bar label{font-weight:600;font-size:14px}
 .bar input{flex:1 1 140px;min-width:0;height:40px;border:1px solid var(--line);border-radius:11px;background:var(--bg);padding:0 12px}
 .bar .btn{height:40px}
+.bar.ver{background:var(--accent-soft);font-size:14px}.bar.ver span{flex:1 1 200px}
 .bar.bad{background:var(--s-return);color:var(--s-return-ink);box-shadow:none;font-size:14px}
 .gate{max-width:520px;margin:24px auto 0;background:var(--paper);border-radius:22px;box-shadow:var(--shadow);padding:26px 22px 22px;display:flex;flex-direction:column;gap:14px}
 .gate h2{margin:0;font:var(--dw) 22px/1.25 var(--display)}
@@ -183,6 +187,7 @@ window.__look={P:P,F:F,cur:look,apply:apply};
   <p class="or" id="gateOld" hidden>이 기기에서 쓰던 내용은 들어간 뒤 팀 게시판으로 자동으로 옮겨져요.</p>
 </section>
 <div class="bar bad" id="failBar" hidden>저장소에 연결하지 못했어요. 인터넷 연결을 확인한 뒤 새로고침해 주세요.</div>
+<div class="bar ver" id="verBar" role="status" hidden><span>새 버전이 나왔어요. 새로고침하면 바뀐 기능을 쓸 수 있어요.</span><button type="button" class="btn" data-act="reload">새로고침</button></div>
 <form class="bar" id="nameBar" autocomplete="off" hidden>
   <label for="nameInput">이 기기에서 쓸 이름</label>
   <input id="nameInput" type="text" maxlength="12" placeholder="예: 김OO, 주임">
@@ -324,6 +329,7 @@ window.__look={P:P,F:F,cur:look,apply:apply};
 .st{flex:none;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;line-height:1.5}
 .st.review{background:var(--s-review);color:var(--s-review-ink)}
 .st.return{background:var(--s-return);color:var(--s-return-ink)}
+.st.fixed{background:color-mix(in srgb,var(--ok) 18%,var(--paper));color:color-mix(in srgb,var(--ok) 82%,var(--ink))}
 .st.again{background:var(--s-again);color:var(--s-again-ink)}
 .meta{display:block;margin-top:3px;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
 .why{display:block;margin-top:6px;font-size:13.5px;color:var(--s-return-ink);background:var(--s-return);padding:5px 9px;border-radius:8px;width:fit-content;max-width:100%;overflow-wrap:anywhere}
@@ -441,7 +447,9 @@ window.__look={P:P,F:F,cur:look,apply:apply};
 .pin:hover,.pin:focus-visible{color:var(--ink);background:var(--bg)}
 .pin[aria-pressed="true"]{color:var(--accent)}
 .pin[aria-pressed="true"] .pf{fill:currentColor}
-.row.pinned .ti{color:var(--accent)}
+.pen{padding:.06em .28em .1em;margin:0 -.28em;-webkit-box-decoration-break:clone;box-decoration-break:clone;border-radius:.55em .2em .6em .25em;background:linear-gradient(97deg,transparent .15em,color-mix(in srgb,var(--hl) 70%,transparent) .5em,var(--hl) 1.4em,var(--hl) calc(100% - 1.2em),color-mix(in srgb,var(--hl) 75%,transparent) calc(100% - .35em),transparent) 0 72%/100% 68% no-repeat}
+[data-pen="red"] .pen:not(.p-hl),.pen.p-red{background:var(--redline) 0 100%/100% .42em no-repeat;border-radius:0;padding:0 .1em .2em;margin:0 -.1em}
+.grp{list-style:none;padding:12px 0 7px;font-size:12.5px;font-weight:600;color:var(--muted);border-top:1px solid var(--line)}.grp b{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}.grp+.row{border-top:0}
 .rows-head .hp{flex:none;width:30px}
 .two{display:flex;flex-direction:column;gap:16px;flex:none}
 .ta,.tb{display:flex;flex-direction:column;gap:16px;min-width:0}
@@ -476,6 +484,13 @@ window.__look={P:P,F:F,cur:look,apply:apply};
 .ck .own{font-style:normal;font-size:11px;font-weight:600;padding:2px 6px;border-radius:5px;background:var(--accent-soft);color:var(--accent);display:inline-block;text-decoration:none}
 .ck-h .cka{height:30px;padding:0 10px;font-size:12.5px;border-radius:9px}.ckdel{font-size:12px;padding:2px 0 4px}
 .ckmemo::placeholder{color:var(--stick-ink);opacity:.6}
+.ck-all{padding:10px 14px 0;border-top:1px solid var(--line)}.ck-all .ghost{width:100%;height:38px;font-size:13.5px}.ck-all+.ck-f{border-top:0}
+.ck-rec{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:0 14px 10px;padding:9px 12px;border-radius:11px;background:var(--accent-soft);font-size:13.5px}.ck-rec .btn{height:34px;padding:0 14px;font-size:13.5px}
+.amts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.amts input{text-align:right;font-variant-numeric:tabular-nums}
+.sec h4 .sendb{margin-left:auto;align-self:center;height:32px;padding:0 11px;font:600 12.5px var(--body);border-radius:9px}
+.sendbox{margin:6px 0 8px;padding:12px;border-radius:13px;background:var(--bg)}.sendbox .sh{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;font-size:13.5px;margin-bottom:7px}.sendbox .sh span{font-size:12.5px;color:var(--muted)}
+.sendbox textarea{display:block;width:100%;border:1px solid var(--line);border-radius:10px;background:var(--paper);padding:9px 11px;font-size:13.5px;line-height:1.55;resize:none;overflow:hidden}.sendbox .sa{display:flex;gap:6px;margin-top:8px}.sendbox .sa button{height:36px;font-size:13.5px}
+.pgs .late{font-size:12px;font-weight:600;color:var(--s-return-ink)}
 .ck-f{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px;border-top:1px solid var(--line)}
 .ck-f input{flex:1 1 130px;min-width:0;height:36px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 10px;font-size:13.5px}
 .ck-f .ghost{height:36px;font-size:13px}.ck-f .send{background:var(--accent);color:var(--on-accent)}.ck-f .send:disabled{background:var(--bg);color:var(--muted)}
@@ -567,6 +582,7 @@ body.docked .toast{bottom:338px}
     <div class="dock-top"><strong>꾸미기</strong><button type="button" class="link" data-act="look">닫기</button></div>
     <div class="dock-row"><span class="dock-lab" id="palLab">색</span><div class="opts" id="palOpts" role="group" aria-labelledby="palLab"></div></div>
     <div class="dock-row"><span class="dock-lab" id="fontLab">글꼴</span><div class="opts" id="fontOpts" role="group" aria-labelledby="fontLab"></div></div>
+    <div class="dock-row"><span class="dock-lab" id="penLab">고정 표시</span><div class="opts" id="penOpts" role="group" aria-labelledby="penLab"></div></div>
     <form class="dock-row" id="nameForm2" autocomplete="off"><label class="dock-lab" for="nameInput2">이름</label><input id="nameInput2" type="text" maxlength="12" placeholder="항목에 표시할 이름"><button class="fo" type="submit">저장</button></form>
     <div class="dock-row"><span class="dock-lab" id="mycolLab">이름 색</span><div class="opts" id="mycolOpts" role="group" aria-labelledby="mycolLab"></div></div>
     <div class="dock-row"><span class="dock-lab" id="expLab">내보내기</span><div class="opts" role="group" aria-labelledby="expLab"><button type="button" class="fo" data-act="export">엑셀 (xlsx)</button><button type="button" class="fo" data-act="exportcsv">CSV</button></div></div>
@@ -659,6 +675,7 @@ mark{background:var(--s-again);color:var(--s-again-ink);border-radius:3px;paddin
 .nt .dot{flex:none;width:8px;height:8px;border-radius:50%;margin-top:7px}
 .nt.new .dot{background:var(--accent)}
 .nt .b{flex:1;min-width:0;line-height:1.4}
+.nt .b .did{color:var(--ink)!important;opacity:.8}
 .nt .b small{display:block;color:var(--muted);font-size:12.5px;overflow-wrap:anywhere;margin-top:1px}
 .nt time{flex:none;font-size:12px;color:var(--muted);margin-top:2px;font-variant-numeric:tabular-nums}
 </style>
@@ -670,6 +687,6 @@ mark{background:var(--s-again);color:var(--s-again-ink);border-radius:3px;paddin
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script type="module" src="app.js?v=43"></script>
+<script type="module" src="app.js?v=44"></script>
 </body>
 </html>

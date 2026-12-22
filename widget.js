@@ -54,7 +54,7 @@ function enter(code) {
   unsub.forEach(f => f()); unsub = []; ui.got = {}; S.events = []; S.docs = []; S.memos = [];
   ["events", "docs", "memos"].forEach(c => {
     unsub.push(onSnapshot(collection(db, "rooms", code, c), { includeMetadataChanges: true }, snap => {
-      S[c] = snap.docs.map(d => Object.assign({}, d.data(), { id: d.id }));
+      S[c] = snap.docs.map(d => { const o = Object.assign({}, d.data(), { id: d.id }); if (c === "docs") mergeItems(o); return o; });
       ui.got[c] = true; ui.failed = false; ui.cache = snap.metadata.fromCache; render(); setDot();
     }, err => { console.error("[업무 노트 위젯] 연결 실패", err); ui.failed = true; setDot(); render(); }));
   });
@@ -63,6 +63,13 @@ function enter(code) {
   }, () => {}));
   render(); setDot();
 }
+/* 검토 사항은 항목별(im)로도 저장된다 — 사이트의 mergeArr과 같은 방식으로 배열 위에 얹는다 */
+function mergeItems(o) {
+  const m = o.im, a = Array.isArray(o.items) ? o.items : []; if (!m || typeof m !== "object") return;
+  const l = a.filter(i => i && !(m[i.id] && m[i.id].del)).map(i => m[i.id] ? Object.assign({}, i, m[i.id]) : i), have = new Set(l.map(i => i.id));
+  o.items = l.concat(Object.keys(m).filter(k => m[k] && m[k].n && !m[k].del && typeof m[k].text === "string" && !have.has(k)).map(k => Object.assign({ id: k }, m[k])));
+}
+const fixed = d => d.status === "return" && Array.isArray(d.items) && d.items.length > 0 && d.items.every(i => i.ok) && !(ckCount(d) || {}).re;
 function showGate(msg) {
   unsub.forEach(f => f()); unsub = []; ui.room = "";
   $("gate").hidden = false; $("main").hidden = true; $("tabs").hidden = true; $("filt").hidden = true; $("add").hidden = true; $("dot").hidden = true; $("menuBtn").hidden = true; ui.menu = false; renderMenu();
@@ -104,7 +111,7 @@ function dayLabel(k) {
 }
 function docLine(d, late) {
   const due = d.due ? (late ? "마감 지남 " + (parse(d.due).getMonth() + 1) + "." + parse(d.due).getDate() : "마감") + (d.dueT ? " " + d.dueT : "") : "";
-  return [TYPES[d.type] || "서류", STATUS[d.status] || "", due, prog(d)].filter(Boolean).join(" · ");
+  return [TYPES[d.type] || "서류", fixed(d) ? "수정 끝" : STATUS[d.status] || "", due, prog(d)].filter(Boolean).join(" · ");
 }
 /* 제출 서류 체크리스트 진행률 — 사이트의 ckRows/ckCount/ckTop과 같은 셈 */
 function ckCount(d) {
@@ -133,7 +140,7 @@ function docsHtml() {
   const row = d => {
     const re = (ckCount(d) || {}).re, due = d.due ? (d.due < TODAY ? "마감 지남 " : "마감 ") + (parse(d.due).getMonth() + 1) + "." + parse(d.due).getDate() : "";
     const line = [esc(d.dept || ""), due ? '<span class="' + (d.due < TODAY ? "late" : "") + '">' + due + "</span>" : "", esc(prog(d)), re ? '<span class="late">재검토 ' + re + "</span>" : ""].filter(Boolean).join(" · ");
-    return '<li class="dc"><button type="button" class="open t-' + (TYPES[d.type] ? d.type : "etc") + '" data-act="doc" data-id="' + esc(d.id) + '" title="사이트에서 이 서류 열기"><span class="bar"></span><span class="t">' + esc(d.title || "제목 없는 서류") + (line ? "<small>" + line + "</small>" : "") + '</span></button><span class="side"><span class="st ' + (d.status === "return" ? "return" : "review") + '">' + (STATUS[d.status] || "검토중") + "</span>" + who(d.by) + "</span>" + pinB("docs", d, d.title || "제목 없는 서류") + "</li>";
+    return '<li class="dc"><button type="button" class="open t-' + (TYPES[d.type] ? d.type : "etc") + '" data-act="doc" data-id="' + esc(d.id) + '" title="사이트에서 이 서류 열기"><span class="bar"></span><span class="t">' + esc(d.title || "제목 없는 서류") + (line ? "<small>" + line + "</small>" : "") + '</span></button><span class="side"><span class="st ' + (fixed(d) ? "fixed" : d.status === "return" ? "return" : "review") + '">' + (fixed(d) ? "수정 끝" : STATUS[d.status] || "검토중") + "</span>" + who(d.by) + "</span>" + pinB("docs", d, d.title || "제목 없는 서류") + "</li>";
   };
   const pins = list.filter(d => d.pin); let h = pins.length ? sec("today", "<b>고정</b><span>" + pins.length + "건</span>", pins.map(row).join("")) : "";
   Object.keys(TYPES).forEach(k => { const l = list.filter(d => !d.pin && (TYPES[d.type] ? d.type : "etc") === k); if (l.length) h += sec("", "<b>" + TYPES[k] + "</b><span>" + l.length + "건</span>", l.map(row).join("")); });
