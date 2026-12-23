@@ -120,10 +120,10 @@ function putArr(d,key,next){
 }
 function shape(c,id,d){
   const base=c==="docs"
-    ?{type:"etc",title:"",status:"review",dept:"",program:"",date:"",reason:"",due:"",dueT:"",done:false,cal:false,memo:"",items:[],notes:[],ck:{},ckCat:"",by:"",eby:"",eat:0,ts:0}
+    ?{type:"etc",title:"",status:"review",dept:"",program:"",date:"",reason:"",due:"",dueT:"",done:false,cal:false,memo:"",items:[],notes:[],ck:{},ckCat:"",cf:{},by:"",eby:"",eat:0,ts:0}
     :{date:"",title:"",done:false,by:"",ts:0};
   const o=Object.assign(base,d,{id:id});
-  if(c==="docs"){if(!Array.isArray(o.items))o.items=[];if(!Array.isArray(o.notes))o.notes=[];if(!STATUS[o.status])o.status="review";if(!TYPES.some(t=>t.k===o.type))o.type="etc";o.cal=o.cal===true;o.dept=deptFix(o.dept);if(!o.ck||typeof o.ck!=="object")o.ck={};if(!CKT[o.ckCat])o.ckCat="";if(o.ckCat)o.ck=ckTop(o.ck);ckSplit(o);ckNeed(o)}
+  if(c==="docs"){if(!Array.isArray(o.items))o.items=[];if(!Array.isArray(o.notes))o.notes=[];if(!STATUS[o.status])o.status="review";if(!TYPES.some(t=>t.k===o.type))o.type="etc";o.cal=o.cal===true;o.dept=deptFix(o.dept);if(!o.ck||typeof o.ck!=="object")o.ck={};if(!o.cf||typeof o.cf!=="object")o.cf={};if(!CKT[o.ckCat])o.ckCat="";if(o.ckCat)o.ck=ckTop(o.ck);ckSplit(o);ckNeed(o)}
   if(pend[id])overlay(o,pend[id].patch);
   if(c==="docs"){mergeArr(o,"items");mergeArr(o,"notes")}
   return o;
@@ -186,6 +186,14 @@ const PCOL={lav:["라벤더","#E1D7FF","#5A3FB0"],sky:["하늘","#D6E8FF","#1F5F
 function pkey(n){return "n"+Array.from(String(n)).map(c=>c.codePointAt(0).toString(16)).join("-")}
 function colOf(n){const k=S.people[n];return PCOL[k]?k:""}
 function whoStyle(n){const c=PCOL[colOf(n)];return c?' style="background:'+c[1]+";color:"+c[2]+'"':""}
+/* 확인자: 이름을 누르면 표시되고 다시 누르면 풀린다. 사람마다 따로 저장한다 — d.cf = {이름:{on, at:누른 때, by:누른 사람}} */
+const CFN=["한승연","강지훈","김도영"];
+function cfOf(d){const c=d.cf||{};return CFN.filter(n=>c[n]&&c[n].on)}
+function cfHtml(d){
+  const on=cfOf(d);
+  return '<div class="cfm"><div class="lab" id="cfLab" style="margin-bottom:6px">확인자</div><div class="cfs" role="group" aria-labelledby="cfLab">'+CFN.map(n=>{const y=on.includes(n),c=(d.cf||{})[n]||{};
+    return '<button type="button" data-act="cf" data-k="'+n+'" aria-pressed="'+y+'"'+(y?whoStyle(n)+(c.at?' title="'+esc(stampText(c.at))+' 표시"':""):' title="누르면 확인자로 표시"')+">"+n+"</button>"}).join("")+"</div></div>";
+}
 function whoChip(n){return '<span class="who"'+whoStyle(n)+">"+esc(n)+"</span>"}
 function saveColor(k){
   if(!ui.name||!PCOL[k]||!db||!ui.room)return;
@@ -394,7 +402,7 @@ function renderList(){
 }
 
 /* ---------- 제출 서류 체크리스트 (지출결의서) ----------
-   비목을 고르면 아래 목록이 서류에 붙는다. d.ck = {줄id:{n:서류 이름, s:ok|re|no, m:메모, d:손으로 적는 날짜, d1·d2·d3:발의·납품·검수일(지출결의서와 검수조서), o:순서, own:직접 더한 줄, del:지운 줄}}
+   비목을 고르면 아래 목록이 서류에 붙는다. d.ck = {줄id:{n:서류 이름, s:ok|re|no, m:첫 메모, m_xxx:더 단 메모, d:손으로 적는 날짜, d1·d2·d3:발의·납품·검수일(지출결의서와 검수조서), o:순서, own:직접 더한 줄, del:지운 줄}}
    × 는 지우지 않고 해당 없음(취소선)으로 바꾼다. x:true 는 예전에 뺀 줄이라 취소선으로 보여 준다.
    줄마다 따로 저장해서 둘이 동시에 체크해도 서로 지워지지 않는다. 점검사항은 저장하지 않고 이 목록에서 찾아 보여 준다. */
 const CKT={
@@ -403,15 +411,15 @@ const CKT={
   "식대비":[["영수증","날짜/시간 확인 필수"],["검수조서","장소/날짜/금액/검수일/수량 등 확인"],["결과보고서","날짜/시간 확인 필수"],["참석자 서명록","날짜/시간 확인 필수"],["참석 사진","날짜/시간 확인 필수"],["예산청구서","금액/날짜 확인"],["추진 계획 알림","금액/날짜 확인"],["추진 계획 보고","금액/날짜 확인"],["추진계획서","금액/날짜 확인"]],
   "다과비":[["영수증","날짜/시간 확인 필수"],["검수조서","장소/날짜/금액/검수일/수량 등 확인"],["결과보고서","날짜/시간 확인 필수"],["참석자 서명록","날짜/시간 확인 필수"],["참석 사진","날짜/시간 확인 필수"],["예산청구서","금액/날짜 확인"],["추진 계획 알림","금액/날짜 확인"],["추진 계획 보고","금액/날짜 확인"],["추진계획서","금액/날짜 확인"]],
   "전문가활용비":[["기타소득 지급내역서","주민등록번호/통장사본/금액 등 일치 여부 확인"],["신분증","성명 일치 여부 확인"],["통장사본","성명 일치 여부 확인"],["이력서","이력서 내용에 재직중인 회사명 기재"],["재직증명서(건강보험득실확인서 등)","자문일자 기준 6개월 이내(권장)"],["개인정보수집·이용동의서","자문 일자 이전 날짜인지 확인 필요"],["성범죄경력조회동의서","자문 일자 이전 날짜인지 확인 필요"],["성범죄결과통보문","자문 일자 이전 날짜인지 확인 필요"],["자문확인서","자문 날짜/강의실 등 확인"],["전문가의견서","서명 필수"],["참석자 서명록","생략 가능"],["결과보고서","생략 가능"],["예산청구서","금액/날짜 확인"],["추진 계획 알림","금액/날짜 확인"],["추진 계획 보고","금액/날짜 확인"],["추진계획서","금액/날짜 확인"]],
-  "재료비":[["세금계산서/영수증","금액/날짜/업체명/산학협력단 여부 등 확인"],["거래명세서","금액/날짜 등 확인"],["사업자등록증","업체명 확인"],["통장사본","업체명 확인"],["검수조서","장소/날짜/금액/검수일/수량 등 확인"],["청렴서약서","생략 가능"],["견적서","금액/날짜 등 확인"],["비교견적서(1)","금액/날짜 등 확인"],["비교견적서(2)","금액/날짜 등 확인"],["구매계획서","금액/날짜 등 확인"],["예산청구서","금액/날짜 등 확인"],["추진 계획 알림","금액/날짜 등 확인"],["추진 계획 보고","금액/날짜 등 확인"],["추진계획서","금액/날짜 등 확인"]],
-  "교통비(용역)":[["전자세금계산서"],["사업자등록증"],["통장사본"],["거래명세서"],["견적서"],["버스운전자격증명"],["조회결과통보서"],["운행기록증"],["자동차등록증"],["공제계약확인서"],["차량안전점검표"],["안전운행서약서"],["프로그램 결과보고서"],["활동 사진"],["참석자 서명록"],["예산청구서"],["추진 계획 알림"],["추진 계획 보고"],["추진계획서"]],
-  "참가비":[["사업자등록증"],["통장사본"],["참가내역 산출표"],["참가신청서"],["학과 협조 요청 공문"],["예산청구서"],["추진 계획 알림"],["추진 계획 보고"],["추진계획서"]],
-  "외부용역비":[["세금계산서"],["사업자등록증"],["통장사본"],["거래명세서"],["검수조서"],["견적서"],["비교견적서(1)"],["비교견적서(2)"],["4대보험 완납 증명서"],["국세 완납 증명서"],["지방세 완납 증명서"],["계약서"],["계약보증서"],["하자보수증권"],["청렴서약서"],["수입인지"],["제안서 등"],["예산청구서"],["추진 계획 알림"],["추진 계획 보고"],["추진계획서"]],
+  "재료비":[["세금계산서/영수증","금액/날짜/업체명/산학협력단 여부 등 확인"],["거래명세서","금액/날짜 등 확인"],["사업자등록증","업체명/업태/등록일자(2년 이상) 확인"],["통장사본","업체명/계좌번호/은행명 확인"],["검수조서","장소/날짜/금액/검수일/수량 등 확인"],["청렴서약서","생략 가능"],["견적서","금액/날짜 등 확인"],["비교견적서(1)","금액/날짜 등 확인"],["비교견적서(2)","금액/날짜 등 확인"],["구매계획서","금액/날짜 등 확인"],["예산청구서","금액/날짜 등 확인"],["추진 계획 알림","금액/날짜 등 확인"],["추진 계획 보고","금액/날짜 등 확인"],["추진계획서","금액/날짜 등 확인"]],
+  "교통비(용역)":[["전자세금계산서"],["사업자등록증","업체명/업태/등록일자(2년 이상) 확인"],["통장사본","업체명/계좌번호/은행명 확인"],["거래명세서"],["견적서"],["버스운전자격증명"],["조회결과통보서"],["운행기록증"],["자동차등록증"],["공제계약확인서"],["차량안전점검표"],["안전운행서약서"],["프로그램 결과보고서"],["활동 사진"],["참석자 서명록"],["예산청구서"],["추진 계획 알림"],["추진 계획 보고"],["추진계획서"]],
+  "참가비":[["사업자등록증","업체명/업태/등록일자(2년 이상) 확인"],["통장사본","업체명/계좌번호/은행명 확인"],["참가내역 산출표"],["참가신청서"],["학과 협조 요청 공문"],["예산청구서"],["추진 계획 알림"],["추진 계획 보고"],["추진계획서"]],
+  "외부용역비":[["세금계산서"],["사업자등록증","업체명/업태/등록일자(2년 이상) 확인"],["통장사본","업체명/계좌번호/은행명 확인"],["거래명세서"],["검수조서"],["견적서"],["비교견적서(1)"],["비교견적서(2)"],["4대보험 완납 증명서"],["국세 완납 증명서"],["지방세 완납 증명서"],["계약서"],["계약보증서"],["하자보수증권"],["청렴서약서"],["수입인지"],["제안서 등"],["예산청구서"],["추진 계획 알림"],["추진 계획 보고"],["추진계획서"]],
   "시상금지원비":[["기타소득 지급내역서"],["신분증"],["통장사본"],["참석자 명단"],["선발 명단"],["활동 사진"],["평가표(총괄)"],["평가표(개별)"],["예산청구서"],["추진 계획 알림"],["추진 계획 보고"],["추진계획서"]],
   "회의비":[["전자세금계산서/법인카드영수증","날짜/시간 확인 필수"],["회의록","사진 및 서명부 포함"],["참석자 명단"],["검수조서","해당 시에만 · 장소/날짜/금액/검수일/수량 등 확인"],["예산청구서 및 공문","금액/날짜 확인"],["추진 계획 알림","금액/날짜 확인"],["추진 계획 보고","금액/날짜 확인"],["추진계획서","금액/날짜 확인"]],
-  "도서(검사)구입비":[["전자계산서","금액/날짜/업체명/산학협력단 여부 등 확인"],["거래명세서","금액/날짜 등 확인"],["사업자등록증","업체명 확인"],["통장사본","업체명 확인"],["검수조서","장소/날짜/금액/검수일/수량 등 확인"],["견적서","금액/날짜 등 확인"],["비교견적서","금액/날짜 등 확인"],["수령대장","필수"],["청렴서약서","생략 가능"],["예산청구서","금액/날짜 등 확인"],["추진 계획 알림","금액/날짜 등 확인"],["추진 계획 보고","금액/날짜 등 확인"],["추진계획서","금액/날짜 등 확인"]],
-  "자격취득응시비":[["전자세금계산서(갈음 서류)","금액/날짜/업체명/산학협력단 여부 등 확인"],["사업자등록증","업체명 확인"],["통장사본","업체명 확인"],["관련 공문"],["신청자 명단"],["예산청구서","금액/날짜 등 확인"],["추진 계획 알림","금액/날짜 등 확인"],["추진 계획 보고","금액/날짜 등 확인"],["추진계획서","금액/날짜 등 확인"]],
-  "기타(운영비)":[["세금계산서","금액/날짜/업체명/산학협력단 여부 등 확인"],["거래명세서","금액/날짜 등 확인"],["견적서","금액/날짜 등 확인"],["사업자등록증","업체명 확인"],["통장사본","업체명 확인"],["예산청구서 및 공문","금액/날짜 확인"],["검수조서","장소/날짜/금액/검수일/수량 등 확인"],["참석자 명단"],["추진 계획 알림","금액/날짜 확인"],["추진 계획 보고","금액/날짜 확인"],["추진계획서","금액/날짜 확인"]]
+  "도서(검사)구입비":[["전자계산서","금액/날짜/업체명/산학협력단 여부 등 확인"],["거래명세서","금액/날짜 등 확인"],["사업자등록증","업체명/업태/등록일자(2년 이상) 확인"],["통장사본","업체명/계좌번호/은행명 확인"],["검수조서","장소/날짜/금액/검수일/수량 등 확인"],["견적서","금액/날짜 등 확인"],["비교견적서","금액/날짜 등 확인"],["수령대장","필수"],["청렴서약서","생략 가능"],["예산청구서","금액/날짜 등 확인"],["추진 계획 알림","금액/날짜 등 확인"],["추진 계획 보고","금액/날짜 등 확인"],["추진계획서","금액/날짜 등 확인"]],
+  "자격취득응시비":[["전자세금계산서(갈음 서류)","금액/날짜/업체명/산학협력단 여부 등 확인"],["사업자등록증","업체명/업태/등록일자(2년 이상) 확인"],["통장사본","업체명/계좌번호/은행명 확인"],["관련 공문"],["신청자 명단"],["예산청구서","금액/날짜 등 확인"],["추진 계획 알림","금액/날짜 등 확인"],["추진 계획 보고","금액/날짜 등 확인"],["추진계획서","금액/날짜 등 확인"]],
+  "기타(운영비)":[["세금계산서","금액/날짜/업체명/산학협력단 여부 등 확인"],["거래명세서","금액/날짜 등 확인"],["견적서","금액/날짜 등 확인"],["사업자등록증","업체명/업태/등록일자(2년 이상) 확인"],["통장사본","업체명/계좌번호/은행명 확인"],["예산청구서 및 공문","금액/날짜 확인"],["검수조서","장소/날짜/금액/검수일/수량 등 확인"],["참석자 명단"],["추진 계획 알림","금액/날짜 확인"],["추진 계획 보고","금액/날짜 확인"],["추진계획서","금액/날짜 확인"]]
 };
 /* 모든 비목의 맨 위에는 '지출결의서'가 있다. 이미 비목을 고른 서류에도 붙는다 (직접 더해 둔 것이 있으면 그대로 쓴다) */
 const CKTOP="지출결의서";
@@ -433,7 +441,14 @@ function ckNeed(o){
   o.ck=Object.assign({},c,{rcv:Object.assign({},c.rcv,{n:CKRCV,o:at})});
 }
 const CKS={ok:"확인",re:"재검토",no:"해당 없음"};
-const ckOpen=new Set();
+const ckOpen=new Set();      /* 지금 적고 있는 메모 칸: "줄id|메모 이름" */
+/* 한 서류의 메모들. 예전 메모는 m, 새로 다는 메모는 m_시각 — 메모마다 따로 저장해 둘이 같이 달아도 지워지지 않는다 */
+const ckFresh={},ckNewK=id=>ckFresh[id]||(ckFresh[id]="m_"+uid());      /* 재검토를 누르면 저절로 열리는 칸의 메모 이름 */
+const ckMemo=k=>k==="m"||k.slice(0,2)==="m_",ckMOrd=(x,y)=>x==="m"?-1:y==="m"?1:x<y?-1:1;
+function ckMs(r){return Object.keys(r).filter(k=>ckMemo(k)&&String(r[k]||"").trim()).sort(ckMOrd).map(k=>({k:k,t:String(r[k]).trim()}))}
+function ckMText(r){return ckMs(r).map(x=>x.t).join(" / ")}
+/* 비목을 바꿀 때 이어 가는 것: 표시, 메모, 날짜 */
+function ckKeep(o){const q={};if(o)Object.keys(o).forEach(k=>{if(o[k]&&(ckMemo(k)||/^(s|d|d1|d2|d3)$/.test(k)))q[k]=o[k]});return q}
 function ckRows(d){const c=d.ck||{};return Object.keys(c).filter(k=>c[k]&&c[k].n&&!c[k].del).map(k=>Object.assign({},c[k],{id:k},c[k].x?{s:"no"}:{})).sort((x,y)=>(x.o||0)-(y.o||0))}
 function ckCount(d){const r=ckRows(d).filter(i=>i.s!=="no");return {ok:r.filter(i=>i.s==="ok").length,re:r.filter(i=>i.s==="re").length,all:r.length}}
 function ckStd(cat,n){return (CKT[cat]||[]).some(x=>x[0]===String(n).trim())}      /* 그 비목의 기본 목록에 있는 서류인가 */
@@ -448,37 +463,63 @@ function ckPut(d,id,p){                        /* 줄 하나의 일부만 저장
 }
 /* 비목을 바꿔도 이름이 같은 서류의 표시와 메모, 직접 더한 서류는 이어 간다 */
 function ckSetCat(d,cat){
-  const old=ckRows(d),t0=old.find(x=>x.id==="top"),ck=ckTop(t0?{top:Object.assign({},t0.s?{s:t0.s}:{},t0.m?{m:t0.m}:{},D3.concat([["d"]]).reduce((q,k)=>{if(t0[k[0]])q[k[0]]=t0[k[0]];return q},{}))}:{});
-  CKT[cat].forEach((t,i)=>{const o=old.find(x=>x.n===t[0]),r={n:t[0],o:i};if(o){if(o.s)r.s=o.s;if(o.m)r.m=o.m;D3.concat([["d"]]).forEach(k=>{if(o[k[0]])r[k[0]]=o[k[0]]})}ck["r"+i]=r});
+  const old=ckRows(d),t0=old.find(x=>x.id==="top"),ck=ckTop(t0?{top:ckKeep(t0)}:{});
+  CKT[cat].forEach((t,i)=>{ck["r"+i]=Object.assign({n:t[0],o:i},ckKeep(old.find(x=>x.n===t[0])))});
   old.filter(x=>x.own&&!ckStd(cat,x.n)).forEach((x,i)=>{const r=Object.assign({},x,{o:100+i});delete r.id;delete r.x;ck[x.id]=r;if(x.n===CKTOP)delete ck.top});
   /* 검토 사항에 넣어 둔 줄의 연결도 새 줄로 옮긴다 */
   const items=d.items.map(t=>{const o=t.ck&&old.find(x=>x.id===t.ck);if(!o)return t;const k=Object.keys(ck).find(k=>ck[k].n===o.n),n=Object.assign({},t);n.ck=k||null;return n});
   d.sp="";d.ck=ck;d.ckCat=cat;patch("docs",d.id,Object.assign({ck:ck,ckCat:cat},putArr(d,"items",items)));
 }
-/* 메모 등록: 적은 내용을 확정해 글로 보여 준다. 재검토인 서류는 검토 사항의 줄도 같이 바꾼다 */
-function ckText(r){const m=String(r.m||"").trim();return r.n+(m?": "+m:" 재검토")}
+/* 메모 하나가 검토 사항에서 쓰는 글 */
+function ckText(r,t){return r.n+(t?": "+t:" 재검토")}
 const ckAuto=(i,r)=>i.text===i.ct||i.text===r.n+" 재검토",flat=s=>String(s||"").replace(/\s+/g,"");
-/* 재검토로 표시한 서류는 검토 사항에 저절로 한 줄로 들어가고, 표시가 바뀌면 그 줄도 따라간다.
-   재검토 → 줄 추가(이미 있으면 다시 '수정 전'으로) / 확인 → 메모가 있던 줄은 수정 완료으로, 없던 줄은 빼기 / 표시 취소·해당 없음 → 빼기. 손으로 고친 줄은 지우지 않는다 */
-function ckLink(d,id,was){
-  const r=d.ck[id],s=r.s||"",t=ckText(r),mine=i=>i.ck===id,its=d.items;let nx=its;
+/* 재검토로 표시한 서류는 검토 사항에 저절로 들어간다. 메모마다 한 줄(항목의 cm 이 메모 이름), 메모가 없으면 '서류 재검토' 한 줄.
+   재검토 → 줄 추가(이미 있으면 다시 '수정 전'으로) / 확인 → 메모가 있던 줄은 수정 완료로, 없던 줄은 빼기 / 표시 취소·해당 없음 → 빼기. 손으로 고친 줄은 지우지 않는다.
+   key 를 주면 그 메모의 줄만 맞춘다 */
+function ckLink(d,id,was,key){
+  const r=d.ck[id],s=r.s||"",ms=ckMs(r),mine=i=>i.ck===id,its=d.items;let nx=its.slice();
+  const slot=i=>i.cm||(ms.some(x=>x.k==="m")?"m":"");
   if(s==="re"){
-    if(its.some(mine))nx=its.map(i=>mine(i)?Object.assign({},i,was!=="re"?{ok:false}:{},ckAuto(i,r)?{text:t,ct:t}:{}):i);
-    else{const same=its.find(i=>!i.ck&&flat(i.text)===flat(t));
-      nx=same?its.map(i=>i===same?Object.assign({},i,{ck:id,ct:i.text,ok:false}):i):its.concat([{id:uid(),sec:"first",text:t,ct:t,by:ui.name,ok:false,ck:id}])}
-  }else if(was==="re")nx=s==="ok"?its.filter(i=>!(mine(i)&&i.text===r.n+" 재검토")).map(i=>mine(i)?Object.assign({},i,{ok:true}):i):its.filter(i=>!(mine(i)&&ckAuto(i,r)));
+    let l=ms.length?ms:[{k:"",t:""}];if(was==="re"&&key&&ms.length)l=ms.filter(e=>e.k===key);
+    l.forEach(e=>{const t=ckText(r,e.t);let j=nx.findIndex(i=>mine(i)&&slot(i)===e.k);if(j<0)j=nx.findIndex(i=>mine(i)&&(slot(i)===""||(!ms.length&&ckAuto(i,r))));
+      if(j>=0){const i=nx[j],p={};if(was!=="re"&&i.ok)p.ok=false;if(ckAuto(i,r)&&i.text!==t){p.text=t;p.ct=t}if((i.cm||"")!==e.k&&!(e.k==="m"&&!i.cm))p.cm=e.k;if(Object.keys(p).length)nx[j]=Object.assign({},i,p);return}
+      j=nx.findIndex(i=>!i.ck&&flat(i.text)===flat(t));
+      if(j>=0)nx[j]=Object.assign({},nx[j],{ck:id,cm:e.k,ct:nx[j].text,ok:false});else nx.push({id:uid(),sec:"first",text:t,ct:t,by:ui.name,ok:false,ck:id,cm:e.k})});
+  }else if(was==="re")nx=s==="ok"?its.filter(i=>!(mine(i)&&i.text===r.n+" 재검토")).map(i=>mine(i)&&!i.ok?Object.assign({},i,{ok:true}):i):its.filter(i=>!(mine(i)&&ckAuto(i,r)));
   const diff=nx.length!==its.length||nx.some((i,k)=>i!==its[k]);
   return diff?putArr(d,"items",nx):{};
 }
+/* 메모를 지우면 그 메모의 줄도 뺀다(손으로 고친 줄은 둔다). 재검토인데 메모가 하나도 안 남으면 '서류 재검토' 줄로 돌린다 */
+function ckUnlink(d,id,key){
+  const r=d.ck[id],left=ckMs(r).length,hit=i=>i.ck===id&&(i.cm||"m")===key&&ckAuto(i,r);if(r.s!=="re"||!d.items.some(hit))return {};
+  const t=ckText(r,"");return putArr(d,"items",left?d.items.filter(i=>!hit(i)):d.items.map(i=>hit(i)?Object.assign({},i,{text:t,ct:t,cm:""}):i));
+}
 /* 등록을 누르지 않고 닫아도, 적어 둔 메모를 검토 사항 줄에 맞춰 둔다 */
-function ckTidy(d){let q={};ckRows(d).forEach(r=>{if(r.s==="re"&&d.items.some(i=>i.ck===r.id&&ckAuto(i,r)&&i.text!==ckText(r)&&i.text.indexOf(CKQ)!==0))Object.assign(q,ckLink(d,r.id,"re"))});if(Object.keys(q).length)patch("docs",d.id,q)}
-function ckMemoOk(id){
-  const d=docOf(ui.open),n=$("sheet").querySelector('[data-ck="'+id+'"]');if(!d||!n||!(d.ck||{})[id])return;
-  const v=n.value.trim();if(!v&&d.ck[id].s==="re"&&!d.ck[id].m){n.focus();return}
-  const re=d.ck[id].s==="re",q=ckPut(d,id,{m:v});if(re)Object.assign(q,ckLink(d,id,"re"));
-  ckOpen.delete(id);patch("docs",d.id,q);logDoc(re?"item":"edit",d);renderAll();
+function ckTidy(d){
+  const q={};
+  ckRows(d).forEach(r=>{if(r.s!=="re"||!d.items.some(i=>i.ck===r.id))return;
+    ckMs(r).forEach(e=>{const it=d.items.find(i=>i.ck===r.id&&(i.cm||"m")===e.k&&i.text!==r.n+" 재검토"),ph=d.items.some(i=>i.ck===r.id&&i.text===r.n+" 재검토");
+      if(ckOpen.has(r.id+"|"+e.k)||(it?ckAuto(it,r)&&it.text!==ckText(r,e.t)&&it.text.indexOf(CKQ)!==0:ph))Object.assign(q,ckLink(d,r.id,"re",e.k))})});
+  if(Object.keys(q).length)patch("docs",d.id,q);
+}
+/* 메모 줄들: 적는 중이면 입력칸, 아니면 글(누르면 고치기)과 × */
+function ckMemos(r){
+  const id=esc(r.id),has=new Map(ckMs(r).map(x=>[x.k,x.t])),op=[...ckOpen].filter(x=>x.indexOf(r.id+"|")===0).map(x=>x.slice(r.id.length+1));
+  if(r.s==="re"&&!has.size&&!op.length)op.push(ckNewK(r.id));
+  return [...new Set([...has.keys(),...op])].sort(ckMOrd).map(k=>op.includes(k)
+    ?'<div class="ckmw" data-key="mw-'+id+"-"+k+'"><input type="text" class="ckmemo" data-ck="'+id+'" data-mk="'+k+'" value="'+esc(r[k]||"")+'" maxlength="200" placeholder="'+(r.s==="re"?"무엇을 다시 봐야 하는지 적기":"메모 적기")+'" aria-label="'+esc(r.n)+' 메모"><button type="button" class="btn" data-act="ckmok" data-id="'+id+'" data-k="'+k+'">등록</button></div>'
+    :'<div class="ckml" data-key="ml-'+id+"-"+k+'"><button type="button" class="ckmt" data-act="cke" data-id="'+id+'" data-k="'+k+'" title="눌러서 고치기"><span>'+esc(has.get(k))+'</span></button><button type="button" class="x" data-act="ckmd" data-id="'+id+'" data-k="'+k+'" aria-label="'+esc(has.get(k).slice(0,30))+' 메모 지우기" title="메모 지우기">'+XICON+"</button></div>").join("");
+}
+const ckIn=(id,k)=>[...$("sheet").querySelectorAll(".ckmemo")].find(n=>n.dataset.ck===id&&(!k||n.dataset.mk===k));
+/* 메모 등록: 적은 내용을 확정해 글로 보여 준다. 재검토인 서류는 검토 사항에도 그 메모의 줄이 생긴다 */
+function ckMemoOk(id,k){
+  const d=docOf(ui.open),n=ckIn(id,k);if(!d||!n||!(d.ck||{})[id])return;
+  const v=n.value.trim(),re=d.ck[id].s==="re";if(!v&&re&&!ckMs(d.ck[id]).some(x=>x.k!==k)){n.focus();return}
+  if(v||d.ck[id][k]){const q=ckPut(d,id,{[k]:v});if(re)Object.assign(q,v?ckLink(d,id,"re",k):ckUnlink(d,id,k));patch("docs",d.id,q);logDoc(re?"item":"edit",d)}
+  else if(re){const q=ckUnlink(d,id,k);if(Object.keys(q).length)patch("docs",d.id,q)}
+  ckOpen.delete(id+"|"+k);renderAll();
   toast(!v?"메모를 비웠어요.":re?"메모를 등록하고 검토 사항에도 넣었어요.":"메모를 등록했어요.");
-  const b=$("sheet").querySelector('.ckmt[data-id="'+id+'"]')||$("sheet").querySelector('.mb[data-id="'+id+'"]');if(b)b.focus();
+  const b=$("sheet").querySelector('.mb[data-id="'+id+'"]');if(b)b.focus();      /* 바로 엔터를 치면 다음 메모 */
 }
 function ckAdd(d,v){v=String(v||"").trim();if(!v)return;const o=ckRows(d).reduce((m,r)=>Math.max(m,r.o||0),0)+1;patch("docs",d.id,ckPut(d,"u"+uid(),{n:v.slice(0,60),o:o,own:true}));logDoc("edit",d)}
 function ckCats(cur){return '<div class="cats" role="group" aria-label="비목 고르기">'+Object.keys(CKT).map(k=>'<button type="button" data-act="ckcat" data-k="'+k+'" aria-pressed="'+(k===cur)+'">'+k+"</button>").join("")+"</div>"}
@@ -495,9 +536,8 @@ function ckHtml(d){
   ckRows(d).forEach(r=>{const t=ckHint(d.ckCat,r.n),id=esc(r.id);
     h+='<li data-key="ck-'+id+'" class="'+(r.s||"")+'"><div class="ck-r'+(has3(r)?" r3":"")+'"><span class="nm">'+esc(r.n)+(r.own&&!ckStd(d.ckCat,r.n)?' <em class="own">추가</em>':"")+(t?"<small>"+esc(t)+"</small>":"")+'</span>'+(has3(r)?'<span class="ckd3">'+D3.map(k=>'<label data-key="'+id+"-"+k[0]+'">'+inp(r,k[0],k[1]+"일",k[1])+'<span aria-hidden="true">'+k[1]+"</span></label>").join("")+"</span>":inp(r,"d","날짜"))+'<span class="s3" role="group" aria-label="'+esc(r.n)+' 상태">'+
       ["ok","re"].map(k=>'<button type="button" class="'+k+'" data-act="cks" data-id="'+id+'" data-k="'+k+'" aria-pressed="'+(r.s===k)+'">'+CKS[k]+"</button>").join("")+
-      '</span><button type="button" class="mb'+(r.m?" has":"")+'" data-act="ckm" data-id="'+id+'" title="메모" aria-label="'+esc(r.n)+' 메모">'+MEMOIC+'</button><button type="button" class="x" data-act="ckx" data-id="'+id+'" aria-pressed="'+(r.s==="no")+'" title="'+(r.s==="no"?"다시 살리기":"해당 없음 (취소선 긋기)")+'" aria-label="'+esc(r.n)+(r.s==="no"?" 다시 살리기":" 취소선 긋기")+'">'+(r.s==="no"?BACKIC:XICON)+"</button></div>"+
-      (ckOpen.has(r.id)||(r.s==="re"&&!r.m)?'<div class="ckmw"><input type="text" class="ckmemo" data-ck="'+id+'" value="'+esc(r.m||"")+'" maxlength="200" placeholder="무엇을 다시 봐야 하는지 적기" aria-label="'+esc(r.n)+' 메모"><button type="button" class="btn" data-act="ckmok" data-id="'+id+'">등록</button></div>':
-        r.m?'<button type="button" class="ckmt" data-act="ckm" data-id="'+id+'" title="눌러서 고치기"><span>'+esc(r.m)+'</span><small>고치기</small></button>':"")+(r.own&&r.s==="no"?'<button type="button" class="link ckdel" data-act="ckdel" data-id="'+id+'">직접 추가한 서류예요. 목록에서 완전히 지우기</button>':"")+"</li>"});
+      '</span><button type="button" class="mb'+(ckMs(r).length?" has":"")+'" data-act="ckm" data-id="'+id+'" title="메모 더하기" aria-label="'+esc(r.n)+' 메모 더하기">'+MEMOIC+'</button><button type="button" class="x" data-act="ckx" data-id="'+id+'" aria-pressed="'+(r.s==="no")+'" title="'+(r.s==="no"?"다시 살리기":"해당 없음 (취소선 긋기)")+'" aria-label="'+esc(r.n)+(r.s==="no"?" 다시 살리기":" 취소선 긋기")+'">'+(r.s==="no"?BACKIC:XICON)+"</button></div>"+
+      ckMemos(r)+(r.own&&r.s==="no"?'<button type="button" class="link ckdel" data-act="ckdel" data-id="'+id+'">직접 추가한 서류예요. 목록에서 완전히 지우기</button>':"")+"</li>"});
   return h+"</ul>"+(left?'<div class="ck-all"><button type="button" class="ghost" data-act="ckall">'+(left===ckRows(d).length?"서류 ":"남은 서류 ")+left+"개 모두 확인</button></div>":"")+'<form class="ck-f" id="ckForm" autocomplete="off"><input type="text" id="ckNew" maxlength="60" placeholder="더 필요한 증빙서류 이름 적기" aria-label="추가할 서류 이름"><button type="submit" class="ghost">추가</button>'+
     (n?'<button type="button" class="ghost send" data-act="cksend">재검토 '+n+"건 검토 사항에 넣기</button>":"")+"</form></div>";
 }
@@ -624,7 +664,7 @@ function renderSheet(remote){
   '<textarea class="f-title" id="fTitle" data-f="title" rows="1" placeholder="건명 (문서 번호가 있으면 앞에)" aria-label="건명" maxlength="120">'+esc(d.title)+'</textarea>'+
   (sim&&d.program?'<p class="prg"><b>프로그램</b>'+esc(d.program)+"</p>":"")+dupHtml(d)+'<div class="two"><div class="ta"><div><div class="lab" id="stLab" style="margin-bottom:6px">상태</div><div class="seg" role="group" aria-labelledby="stLab">';
   Object.keys(STATUS).forEach(k=>{h+='<button type="button" class="'+k+'" data-act="status" data-k="'+k+'" aria-pressed="'+(d.status===k)+'">'+STATUS[k]+"</button>"});
-  h+="</div></div>"+
+  h+="</div></div>"+cfHtml(d)+
   '<div class="fields'+(one?" one":"")+'">'+
   '<div class="fld"><label for="fDept">부서</label><input id="fDept" data-f="dept" type="text" value="'+esc(d.dept)+'" maxlength="60" placeholder="눌러서 고르거나 적기" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="dpick"></div>'+
   (sim?"":'<div class="fld"><label for="fProg">프로그램</label><input id="fProg" data-f="program" type="text" value="'+esc(d.program)+'" maxlength="60"></div>')+
@@ -666,7 +706,7 @@ function fitAll(){$("sheet").querySelectorAll("textarea").forEach(fit)}
 function edby(i){return i.eby&&i.eby!==i.by?'<small class="edby">'+esc(i.eby)+" 수정"+(i.eat?" "+stampText(i.eat):"")+"</small>":""}
 function dupHtml(d){const k=flat(d.title),x=k.length>7&&S.docs.find(o=>o!==d&&o.id!==d.id&&o.type===d.type&&flat(o.title)===k);
   return '<div class="dup" id="dupBox"'+(x?"":" hidden")+">"+(x?"<span>같은 건명이 이미 있어요. <b>"+esc([x.date?shortDate(x.date)+" 처리":"",x.done?"완료":stName(x),x.by?x.by+" 등록":""].filter(Boolean).join(" · "))+'</b></span><button type="button" class="ghost" data-act="dupgo" data-id="'+x.id+'">그 서류 열기</button>':"")+"</div>"}
-function openDoc(id,isNew){ui.open=id;ui.ckChg=false;ckOpen.clear();ui.isNew=!!isNew;ui.confirmDel=false;ui.send="";renderSheet();if(isNew){const t=$("fTitle");if(t)t.focus()}}
+function openDoc(id,isNew){ui.open=id;ui.ckChg=false;ckOpen.clear();Object.keys(ckFresh).forEach(k=>delete ckFresh[k]);ui.isNew=!!isNew;ui.confirmDel=false;ui.send="";renderSheet();if(isNew){const t=$("fTitle");if(t)t.focus()}}
 /* 입력칸에 쓰다 만 글은 닫을 때 항목으로 넣어 준다 */
 function commitDrafts(d){
   if(sheetFor!==d.id)return;
@@ -684,7 +724,7 @@ function closeDoc(force){
   if(d){commitDrafts(d);flush(d.id);
     const blank=ui.isNew&&!d.title.trim()&&!d.items.length&&!d.notes.length&&!d.ckCat&&!String(d.memo||"").trim();
     /* 건명 없이 부서나 날짜만 적었으면 말없이 버리지 않고 먼저 알린다 */
-    if(blank&&force!==true&&(d.dept||d.program||d.due||d.dueT||d.cal||d.status!=="review"||d.date!==ui.newDate)){
+    if(blank&&force!==true&&(d.dept||d.program||d.due||d.dueT||d.cal||d.status!=="review"||d.date!==ui.newDate||cfOf(d).length)){
       toast("건명이 없어서 아직 등록되지 않았어요. 건명을 적어 주세요.",()=>closeDoc(true),"버리고 닫기");const n=$("fTitle");if(n)n.focus();return}
     if(blank){S.docs=S.docs.filter(x=>x!==d);remove("docs",d.id)}
     else if(ui.isNew){ui.isNew=false;logDoc("new",d)}}
@@ -701,14 +741,14 @@ function toast(msg,undo,lab){
 
 /* ---------- 기록 내보내기: 모든 서류 탭(+일정)을 엑셀(xlsx) 또는 CSV로 ---------- */
 /* 한 줄 = 검토 항목·메모 1건. 아무것도 적지 않은 서류도 1줄로 넣어 전체 서류 수를 셀 수 있게 한다. */
-const EXP_HEAD=["서류 종류","서류 제목","부서","프로그램","처리일","마감일","상태","완료 보관","구분","내용","작성자","수정 확인"];
+const EXP_HEAD=["서류 종류","서류 제목","부서","프로그램","처리일","마감일","상태","완료 보관","확인자","구분","내용","작성자","수정 확인"];
 const EV_HEAD=["날짜","일정","완료","작성자"];
 function exportRows(list){
   const rows=[];
   list.slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.title).localeCompare(String(b.title))).forEach(d=>{
-    const base=[typeName(d.type),d.title,d.dept,d.program,d.date,d.due,STATUS[d.status]||"",d.done?"예":"아니오"];
+    const base=[typeName(d.type),d.title,d.dept,d.program,d.date,d.due,STATUS[d.status]||"",d.done?"예":"아니오",cfOf(d).join(", ")];
     const lines=d.items.map(i=>["검토 사항",i.text,i.by||"",i.ok?"예":"아니오"])
-      .concat(ckRows(d).map(r=>["제출 서류 ("+d.ckCat+")",r.n+(ckDate(r)?" ("+ckDate(r)+")":"")+(r.m?": "+r.m:""),"",CKS[r.s]||"미확인"]))
+      .concat(ckRows(d).map(r=>["제출 서류 ("+d.ckCat+")",r.n+(ckDate(r)?" ("+ckDate(r)+")":"")+(ckMText(r)?": "+ckMText(r):""),"",CKS[r.s]||"미확인"]))
       .concat(d.memo?[["메모",d.memo,"",""]]:[])
       .concat(d.notes.map(n=>["메모",n.text,n.by||"",""]));
     if(!lines.length)rows.push(base.concat(["","","",""]));
@@ -940,8 +980,8 @@ function searchHtml(){
   if(!ts.length)return '<p class="empty">서류 제목, 부서, 검토 사항, 메모, 일정에서 찾아요. 완료한 것도 함께 찾아요.</p>';
   const has=s=>{const l=norm(s);return ts.some(t=>l.indexOf(t)>=0)},docs=[];
   S.docs.forEach(d=>{
-    const f=[["",d.title],["부서",d.dept],["프로그램",d.program],["비목",d.ckCat]]
-      .concat(ckRows(d).filter(r=>r.m||ckDate(r)).map(r=>["제출 서류",r.n+(ckDate(r)?" ("+ckDate(r)+")":"")+(r.m?": "+r.m:"")]))
+    const f=[["",d.title],["부서",d.dept],["프로그램",d.program],["비목",d.ckCat],["확인자",cfOf(d).join(", ")]]
+      .concat(ckRows(d).filter(r=>ckMText(r)||ckDate(r)).map(r=>["제출 서류",r.n+(ckDate(r)?" ("+ckDate(r)+")":"")+(ckMText(r)?": "+ckMText(r):"")]))
       .concat(d.items.map(i=>["검토 사항",i.text]))
       .concat(d.memo?[["메모",d.memo]]:[]).concat(d.notes.map(n=>["메모",n.text]));
     const all=norm(f.map(x=>x[1]).concat([d.by,d.eby]).join("\n"));
@@ -1288,14 +1328,22 @@ document.addEventListener("click",e=>{
       {const was={ck:d.ck,ckCat:d.ckCat,items:d.items},did=d.id;ckSetCat(d,b.dataset.k);logDoc("edit",d);renderAll();
       if(was.ckCat)toast("비목을 "+b.dataset.k+ro(b.dataset.k)+" 바꿨어요.",()=>{const n=docOf(did);if(n){n.ck=was.ck;n.ckCat=was.ckCat;patch("docs",did,Object.assign({ck:was.ck,ckCat:was.ckCat},putArr(n,"items",n.items.map(i=>{const o=was.items.find(v=>v.id===i.id);return o?Object.assign({},i,{ck:o.ck||null}):i}))));renderAll()}})}break;
     case "cks":d=docOf(ui.open);x=d&&(d.ck||{})[id];if(x){const s=(x.x?"no":x.s)===b.dataset.k?"":b.dataset.k;const was=x.x?"no":x.s||"",q=ckPut(d,id,Object.assign({s:s},x.x?{x:false}:{}));patch("docs",d.id,Object.assign(q,ckLink(d,id,was)));logDoc(s==="re"?"item":"edit",d);renderAll();
-      x=$("sheet").querySelector(s==="re"?'[data-ck="'+id+'"]':'[data-act="cks"][data-id="'+id+'"][data-k="'+b.dataset.k+'"]');if(x)x.focus()}break;
-    case "ckm":ckOpen.add(id);renderSheet();x=$("sheet").querySelector('[data-ck="'+id+'"]');if(x)x.focus();break;
+      x=$("sheet").querySelector(s==="re"&&!ckMs(d.ck[id]).length?'[data-ck="'+id+'"]':'[data-act="cks"][data-id="'+id+'"][data-k="'+b.dataset.k+'"]');if(x)x.focus()}break;
+    case "ckm":d=docOf(ui.open);if(!d||!(d.ck||{})[id])break;      /* 누를 때마다 새 메모 칸. 적던 칸이 있으면 먼저 등록하고, 빈 칸이 이미 있으면 그 칸으로 간다 */
+      {const l=[...$("sheet").querySelectorAll(".ckmemo")].filter(n=>n.dataset.ck===id);l.filter(n=>n.value.trim()).map(n=>n.dataset.mk).forEach(k=>ckMemoOk(id,k));
+      const e=l.find(n=>!n.value.trim()),k=e?e.dataset.mk:"m_"+uid();ckOpen.add(id+"|"+k);renderSheet();x=ckIn(id,k);if(x)x.focus()}break;
+    case "cke":ckOpen.add(id+"|"+b.dataset.k);renderSheet();x=ckIn(id,b.dataset.k);if(x){x.focus();x.setSelectionRange(x.value.length,x.value.length)}break;
+    case "ckmd":d=docOf(ui.open);x=d&&(d.ck||{})[id];
+      if(x){const k=b.dataset.k,t=x[k],did=d.id,was=d.items,q=ckPut(d,id,{[k]:""});Object.assign(q,ckUnlink(d,id,k));patch("docs",did,q);logDoc("edit",d);renderAll();
+      const gone=was.filter(i=>!d.items.includes(i));
+      toast("메모를 지웠어요.",()=>{const n=docOf(did);if(!n||!(n.ck||{})[id])return;const q=ckPut(n,id,{[k]:t});if(gone.length)Object.assign(q,putArr(n,"items",n.items.filter(i=>!gone.some(g=>g.id===i.id)).concat(gone)));patch("docs",did,q);renderAll()});
+      x=$("sheet").querySelector('.mb[data-id="'+id+'"]');if(x)x.focus()}break;
     case "ckx":d=docOf(ui.open);x=d&&(d.ck||{})[id];if(x){const s=x.x||x.s==="no"?"":"no";const was=x.x?"no":x.s||"",q=ckPut(d,id,Object.assign({s:s},x.x?{x:false}:{}));patch("docs",d.id,Object.assign(q,ckLink(d,id,was)));logDoc("edit",d);renderAll();
       x=$("sheet").querySelector('[data-act="ckx"][data-id="'+id+'"]');if(x)x.focus()}break;
     case "ckdel":d=docOf(ui.open);x=d&&(d.ck||{})[id];if(x&&x.own){const did=d.id;patch("docs",did,ckPut(d,id,{del:true}));logDoc("edit",d);renderAll();toast("'"+x.n+"' 줄을 지웠어요.",()=>{const n=docOf(did);if(n){patch("docs",did,ckPut(n,id,{del:false}));renderAll()}})}break;
     case "ckall":d=docOf(ui.open);if(d){const ids=ckRows(d).filter(r=>!r.s).map(r=>r.id),did=d.id,q={};if(!ids.length)break;ids.forEach(i=>Object.assign(q,ckPut(d,i,{s:"ok"})));patch("docs",did,q);logDoc("edit",d);renderAll();
       toast("서류 "+ids.length+"개를 확인으로 표시했어요.",()=>{const n=docOf(did);if(!n)return;const u={};ids.forEach(i=>{if((n.ck[i]||{}).s==="ok")Object.assign(u,ckPut(n,i,{s:""}))});if(Object.keys(u).length)patch("docs",did,u);renderAll()})}break;
-    case "ckmok":ckMemoOk(id);break;
+    case "ckmok":ckMemoOk(id,b.dataset.k);break;
     case "reload":reloadNew(b);break;
     case "wdl":toast("위젯 설치 파일을 받는 중이에요. 다 받으면 실행해 주세요.");break;
     case "ckadd":x=$("ckNew");if(x){x.scrollIntoView({block:"center"});x.focus()}break;
@@ -1321,6 +1369,8 @@ document.addEventListener("click",e=>{
       if(c==="events")renderDay();else if(c==="memos")renderMemos(true);else renderList();x=document.querySelector('.pin[data-c="'+c+'"][data-id="'+id+'"]');if(x)x.focus()}}break;
     case "memotick":x=S.memos.find(m=>m.id===id);if(x){x.done=!x.done;save("memos",id,{done:x.done});renderMemos(true);x=$("rows").querySelector('[data-act="memotick"][data-id="'+id+'"]');if(x)x.focus()}break;
     case "undone":d=docOf(id);if(d){d.done=false;patch("docs",id,{done:false});logDoc("undone",d);renderAll()}break;
+    case "cf":d=docOf(ui.open);if(d&&CFN.includes(b.dataset.k)){const k=b.dataset.k,v={on:!cfOf(d).includes(k),at:clock(),by:ui.name},q={};d.cf=Object.assign({},d.cf,{[k]:v});Object.keys(v).forEach(f=>{q["cf."+k+"."+f]=v[f]});
+      patch("docs",d.id,q);logDoc("edit",d);renderAll();x=$("sheet").querySelector('[data-act="cf"][data-k="'+k+'"]');if(x)x.focus()}break;
     case "status":d=docOf(ui.open);if(d&&d.status!==b.dataset.k){d.status=b.dataset.k;patch("docs",d.id,{status:d.status});logDoc("status",d,{st:d.status});renderAll();if(d.status==="return")makeSend(d,"반송으로 바꾸고 부서에 보낼 글을 복사했어요.")}break;
     case "dwsend":d=docOf(ui.open);if(d){x=dwSend(d);renderAll();if(x)toast("안 맞는 곳 "+x+"건을 검토 사항에 넣었어요.")}break;
     case "dupgo":d=docOf(ui.open);if(d&&ui.isNew&&!d.items.length&&!d.notes.length&&!d.ckCat){S.docs=S.docs.filter(v=>v!==d);remove("docs",d.id);ui.isNew=false;ui.open=null}else closeDoc(true);openDoc(id,false);break;
@@ -1329,7 +1379,7 @@ document.addEventListener("click",e=>{
     case "sendclose":ui.send="";renderSheet();break;
     case "cal":d=docOf(ui.open);if(d){d.cal=!d.cal;patch("docs",d.id,{cal:d.cal});logDoc("edit",d);renderAll();x=$("sheet").querySelector('[data-act="cal"]');if(x)x.focus()}break;
     case "tick":d=docOf(ui.open);if(d){x=d.items.find(i=>i.id===id);if(!x)break;const on=!x.ok,q=putArr(d,"items",d.items.map(i=>i.id===id?Object.assign({},i,{ok:on}):i)),r=x.ck&&(d.ck||{})[x.ck];
-      if(r&&(r.s||"")===(on?"re":"ok"))Object.assign(q,ckPut(d,x.ck,{s:on?"ok":"re"}));   /* 재검토에서 온 줄은 서류 표시도 같이 바꾼다 */
+      if(r&&(r.s||"")===(on?"re":"ok")&&(!on||d.items.every(i=>i.ck!==x.ck||i.ok)))Object.assign(q,ckPut(d,x.ck,{s:on?"ok":"re"}));   /* 재검토에서 온 줄은 서류 표시도 같이 바꾼다. 메모가 여러 개면 그 서류의 줄이 모두 끝났을 때 '확인'이 된다 */
       patch("docs",d.id,q);logDoc("edit",d);renderAll()}break;
     case "itdel":d=docOf(ui.open);if(d){patch("docs",d.id,putArr(d,"items",d.items.filter(i=>i.id!==id)));logDoc("edit",d);renderAll()}break;
     case "notedel":d=docOf(ui.open);if(d){patch("docs",d.id,putArr(d,"notes",d.notes.filter(n=>n.id!==id)));logDoc("edit",d);renderAll()}break;
@@ -1369,7 +1419,7 @@ document.addEventListener("input",e=>{
   if(t.id==="sendTx"){ui.send=t.value;return}
   if(ds.it||ds.note){editLine(t,false);return}
   if(ds.ckd){const d=docOf(ui.open);if(d&&(d.ck||{})[ds.ckd]){patchLater("docs",d.id,ckPut(d,ds.ckd,{[ds.dk||"d"]:t.value}));logDoc("edit",d)}return}
-  if(ds.ck){ckOpen.add(ds.ck);const d=docOf(ui.open);if(d&&(d.ck||{})[ds.ck]){patchLater("docs",d.id,ckPut(d,ds.ck,{m:t.value}));logDoc("edit",d)}return}
+  if(ds.ck){ckOpen.add(ds.ck+"|"+ds.mk);const d=docOf(ui.open);if(d&&(d.ck||{})[ds.ck]){patchLater("docs",d.id,ckPut(d,ds.ck,{[ds.mk]:t.value}));logDoc("edit",d)}return}
   if(t.id==="fTitle"&&/\n/.test(t.value)){t.value=t.value.replace(/\s*\n\s*/g," ");fit(t)}
   const f=ds.f;if(!f)return;
   const d=docOf(ui.open);if(!d)return;
@@ -1412,7 +1462,7 @@ document.addEventListener("keydown",e=>{
   if(e.target.id==="fTitle"&&e.key==="Enter"&&!e.isComposing){e.preventDefault();e.target.blur();return}
   if(e.key==="Enter"&&!e.isComposing&&e.target.dataset&&e.target.dataset.ckd){   /* 날짜 칸에서 엔터: 다음 서류의 날짜 칸으로 */
     e.preventDefault();const l=[...$("sheet").querySelectorAll(".ckd")],n=l[l.indexOf(e.target)+1];if(n){n.focus();n.select()}else e.target.blur();return}
-  if(e.key==="Enter"&&!e.isComposing&&e.target.dataset&&e.target.dataset.ck){e.preventDefault();ckMemoOk(e.target.dataset.ck);return}
+  if(e.key==="Enter"&&!e.isComposing&&e.target.dataset&&e.target.dataset.ck){e.preventDefault();ckMemoOk(e.target.dataset.ck,e.target.dataset.mk);return}
   if(e.target.id==="fDept"&&!e.isComposing){
     if(e.key==="Enter"){e.preventDefault();const t=deptParts().last,h=t&&!DEPTS.includes(t)?deptHits(t):[];if(h.length)pickDept(h[0]);else hideDepts();return}
     if(e.key==="Escape"&&!$("dpick").hidden){hideDepts();return}
