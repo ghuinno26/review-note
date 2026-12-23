@@ -123,7 +123,7 @@ function shape(c,id,d){
     ?{type:"etc",title:"",status:"review",dept:"",program:"",date:"",reason:"",due:"",dueT:"",done:false,cal:false,memo:"",items:[],notes:[],ck:{},ckCat:"",by:"",eby:"",eat:0,ts:0}
     :{date:"",title:"",done:false,by:"",ts:0};
   const o=Object.assign(base,d,{id:id});
-  if(c==="docs"){if(!Array.isArray(o.items))o.items=[];if(!Array.isArray(o.notes))o.notes=[];if(!STATUS[o.status])o.status="review";if(!TYPES.some(t=>t.k===o.type))o.type="etc";o.cal=o.cal===true;o.dept=deptFix(o.dept);if(!o.ck||typeof o.ck!=="object")o.ck={};if(!CKT[o.ckCat])o.ckCat="";if(o.ckCat)o.ck=ckTop(o.ck)}
+  if(c==="docs"){if(!Array.isArray(o.items))o.items=[];if(!Array.isArray(o.notes))o.notes=[];if(!STATUS[o.status])o.status="review";if(!TYPES.some(t=>t.k===o.type))o.type="etc";o.cal=o.cal===true;o.dept=deptFix(o.dept);if(!o.ck||typeof o.ck!=="object")o.ck={};if(!CKT[o.ckCat])o.ckCat="";if(o.ckCat)o.ck=ckTop(o.ck);ckSplit(o);ckNeed(o)}
   if(pend[id])overlay(o,pend[id].patch);
   if(c==="docs"){mergeArr(o,"items");mergeArr(o,"notes")}
   return o;
@@ -394,7 +394,7 @@ function renderList(){
 }
 
 /* ---------- 제출 서류 체크리스트 (지출결의서) ----------
-   비목을 고르면 아래 목록이 서류에 붙는다. d.ck = {줄id:{n:서류 이름, s:ok|re|no, m:메모, d:손으로 적는 날짜, d1·d2·d3:발의·납품·청구일(지출결의서와 검수조서), o:순서, own:직접 더한 줄, del:지운 줄}}
+   비목을 고르면 아래 목록이 서류에 붙는다. d.ck = {줄id:{n:서류 이름, s:ok|re|no, m:메모, d:손으로 적는 날짜, d1·d2·d3:발의·납품·검수일(지출결의서와 검수조서), o:순서, own:직접 더한 줄, del:지운 줄}}
    × 는 지우지 않고 해당 없음(취소선)으로 바꾼다. x:true 는 예전에 뺀 줄이라 취소선으로 보여 준다.
    줄마다 따로 저장해서 둘이 동시에 체크해도 서로 지워지지 않는다. 점검사항은 저장하지 않고 이 목록에서 찾아 보여 준다. */
 const CKT={
@@ -409,13 +409,28 @@ const CKT={
   "외부용역비":[["세금계산서"],["사업자등록증"],["통장사본"],["거래명세서"],["검수조서"],["견적서"],["비교견적서(1)"],["비교견적서(2)"],["4대보험 완납 증명서"],["국세 완납 증명서"],["지방세 완납 증명서"],["계약서"],["계약보증서"],["하자보수증권"],["청렴서약서"],["수입인지"],["제안서 등"],["예산청구서"],["추진 계획 알림"],["추진 계획 보고"],["추진계획서"]],
   "시상금지원비":[["기타소득 지급내역서"],["신분증"],["통장사본"],["참석자 명단"],["선발 명단"],["활동 사진"],["평가표(총괄)"],["평가표(개별)"],["예산청구서"],["추진 계획 알림"],["추진 계획 보고"],["추진계획서"]],
   "회의비":[["전자세금계산서/법인카드영수증","날짜/시간 확인 필수"],["회의록","사진 및 서명부 포함"],["참석자 명단"],["검수조서","해당 시에만 · 장소/날짜/금액/검수일/수량 등 확인"],["예산청구서 및 공문","금액/날짜 확인"],["추진 계획 알림","금액/날짜 확인"],["추진 계획 보고","금액/날짜 확인"],["추진계획서","금액/날짜 확인"]],
-  "도서(검사)구입비":[["전자계산서","금액/날짜/업체명/산학협력단 여부 등 확인"],["거래명세서","금액/날짜 등 확인"],["사업자등록증","업체명 확인"],["통장사본","업체명 확인"],["검수조서","장소/날짜/금액/검수일/수량 등 확인"],["견적서/비교견적서","금액/날짜 등 확인"],["청렴서약서","생략 가능"],["예산청구서","금액/날짜 등 확인"],["추진 계획 알림","금액/날짜 등 확인"],["추진 계획 보고","금액/날짜 등 확인"],["추진계획서","금액/날짜 등 확인"]],
+  "도서(검사)구입비":[["전자계산서","금액/날짜/업체명/산학협력단 여부 등 확인"],["거래명세서","금액/날짜 등 확인"],["사업자등록증","업체명 확인"],["통장사본","업체명 확인"],["검수조서","장소/날짜/금액/검수일/수량 등 확인"],["견적서","금액/날짜 등 확인"],["비교견적서","금액/날짜 등 확인"],["수령대장","필수"],["청렴서약서","생략 가능"],["예산청구서","금액/날짜 등 확인"],["추진 계획 알림","금액/날짜 등 확인"],["추진 계획 보고","금액/날짜 등 확인"],["추진계획서","금액/날짜 등 확인"]],
   "자격취득응시비":[["전자세금계산서(갈음 서류)","금액/날짜/업체명/산학협력단 여부 등 확인"],["사업자등록증","업체명 확인"],["통장사본","업체명 확인"],["관련 공문"],["신청자 명단"],["예산청구서","금액/날짜 등 확인"],["추진 계획 알림","금액/날짜 등 확인"],["추진 계획 보고","금액/날짜 등 확인"],["추진계획서","금액/날짜 등 확인"]],
   "기타(운영비)":[["세금계산서","금액/날짜/업체명/산학협력단 여부 등 확인"],["거래명세서","금액/날짜 등 확인"],["견적서","금액/날짜 등 확인"],["사업자등록증","업체명 확인"],["통장사본","업체명 확인"],["예산청구서 및 공문","금액/날짜 확인"],["검수조서","장소/날짜/금액/검수일/수량 등 확인"],["참석자 명단"],["추진 계획 알림","금액/날짜 확인"],["추진 계획 보고","금액/날짜 확인"],["추진계획서","금액/날짜 확인"]]
 };
 /* 모든 비목의 맨 위에는 '지출결의서'가 있다. 이미 비목을 고른 서류에도 붙는다 (직접 더해 둔 것이 있으면 그대로 쓴다) */
 const CKTOP="지출결의서";
 function ckTop(ck){return Object.keys(ck).some(k=>k!=="top"&&ck[k]&&ck[k].n===CKTOP&&!ck[k].del)?ck:Object.assign({},ck,{top:Object.assign({},ck.top,{n:CKTOP,o:-1})})}
+/* 예전에 한 줄이던 '견적서/비교견적서'를 읽을 때 두 줄로 나눈다. 날짜·메모·재검토는 견적서에 남기고, 확인·해당 없음은 둘 다에 준다.
+   저장은 둘 중 하나를 처음 건드릴 때 한꺼번에 한다(ckPut). 그 전까지 저장소의 내용은 그대로다 */
+const CKQ="견적서/비교견적서";
+function ckSplit(o){
+  const c=o.ck,k=Object.keys(c).find(k=>c[k]&&c[k].n===CKQ&&!c[k].del&&!c[k].own);o.sp="";if(!k)return;
+  const x=c[k],s=x.x?"no":x.s;o.sp=k;
+  o.ck=Object.assign({},c,{[k]:Object.assign({},x,{n:"견적서"}),[k+"b"]:Object.assign({n:"비교견적서",o:(x.o||0)+.5},s==="ok"||s==="no"?{s:s}:{},c[k+"b"])});
+}
+/* 도서(검사)구입비에 나중에 더한 필수 서류: 이미 만든 서류에도 비교견적서 아래에 보여 준다 */
+const CKBOOK="도서(검사)구입비",CKRCV="수령대장";
+function ckNeed(o){
+  if(o.ckCat!==CKBOOK)return;const c=o.ck,ks=Object.keys(c).filter(k=>c[k]&&c[k].n&&!c[k].del);if(ks.some(k=>k!=="rcv"&&c[k].n===CKRCV))return;
+  const q=ks.filter(k=>/견적서$/.test(c[k].n)).map(k=>c[k].o||0);
+  o.ck=Object.assign({},c,{rcv:Object.assign({},c.rcv,{n:CKRCV,o:(q.length?Math.max(...q):5)+.2})});
+}
 const CKS={ok:"확인",re:"재검토",no:"해당 없음"};
 const ckOpen=new Set();
 function ckRows(d){const c=d.ck||{};return Object.keys(c).filter(k=>c[k]&&c[k].n&&!c[k].del).map(k=>Object.assign({},c[k],{id:k},c[k].x?{s:"no"}:{})).sort((x,y)=>(x.o||0)-(y.o||0))}
@@ -424,7 +439,9 @@ function ckHint(cat,n){const t=(CKT[cat]||[]).find(x=>x[0]===n);return t&&t[1]||
 function ckMeter(d){const c=ckCount(d);return '<span class="ckm"><span class="ckbar"><i style="width:'+(c.all?Math.round(c.ok/c.all*100):0)+'%"></i></span><span><b>'+c.ok+"</b>/"+c.all+"</span></span>"}
 function ckUnsent(d){return ckRows(d).filter(i=>i.s==="re"&&!d.items.some(t=>t.ck===i.id))}
 function ckPut(d,id,p){                        /* 줄 하나의 일부만 저장 */
-  d.ck=Object.assign({},d.ck,{[id]:Object.assign({},(d.ck||{})[id],p)});const q={};
+  const q={},k=d.sp;
+  if(k&&(id===k||id===k+"b")){const c=d.ck||{};d.sp="";if(c[k]&&c[k].n==="견적서"&&c[k+"b"])[k,k+"b"].forEach(i=>Object.keys(c[i]).forEach(f=>{q["ck."+i+"."+f]=c[i][f]}))}
+  d.ck=Object.assign({},d.ck,{[id]:Object.assign({},(d.ck||{})[id],p)});
   Object.keys(p).forEach(k=>{q["ck."+id+"."+k]=p[k]});return q;
 }
 /* 비목을 바꿔도 이름이 같은 서류의 표시와 메모, 직접 더한 서류는 이어 간다 */
@@ -434,7 +451,7 @@ function ckSetCat(d,cat){
   old.filter(x=>x.own).forEach((x,i)=>{const r=Object.assign({},x,{o:100+i});delete r.id;delete r.x;ck[x.id]=r;if(x.n===CKTOP)delete ck.top});
   /* 검토 사항에 넣어 둔 줄의 연결도 새 줄로 옮긴다 */
   const items=d.items.map(t=>{const o=t.ck&&old.find(x=>x.id===t.ck);if(!o)return t;const k=Object.keys(ck).find(k=>ck[k].n===o.n),n=Object.assign({},t);n.ck=k||null;return n});
-  d.ck=ck;d.ckCat=cat;patch("docs",d.id,Object.assign({ck:ck,ckCat:cat},putArr(d,"items",items)));
+  d.sp="";d.ck=ck;d.ckCat=cat;patch("docs",d.id,Object.assign({ck:ck,ckCat:cat},putArr(d,"items",items)));
 }
 /* 메모 등록: 적은 내용을 확정해 글로 보여 준다. 재검토인 서류는 검토 사항의 줄도 같이 바꾼다 */
 function ckText(r){const m=String(r.m||"").trim();return r.n+(m?": "+m:" 재검토")}
@@ -452,7 +469,7 @@ function ckLink(d,id,was){
   return diff?putArr(d,"items",nx):{};
 }
 /* 등록을 누르지 않고 닫아도, 적어 둔 메모를 검토 사항 줄에 맞춰 둔다 */
-function ckTidy(d){let q={};ckRows(d).forEach(r=>{if(r.s==="re"&&d.items.some(i=>i.ck===r.id&&ckAuto(i,r)&&i.text!==ckText(r)))Object.assign(q,ckLink(d,r.id,"re"))});if(Object.keys(q).length)patch("docs",d.id,q)}
+function ckTidy(d){let q={};ckRows(d).forEach(r=>{if(r.s==="re"&&d.items.some(i=>i.ck===r.id&&ckAuto(i,r)&&i.text!==ckText(r)&&i.text.indexOf(CKQ)!==0))Object.assign(q,ckLink(d,r.id,"re"))});if(Object.keys(q).length)patch("docs",d.id,q)}
 function ckMemoOk(id){
   const d=docOf(ui.open),n=$("sheet").querySelector('[data-ck="'+id+'"]');if(!d||!n||!(d.ck||{})[id])return;
   const v=n.value.trim();if(!v&&d.ck[id].s==="re"&&!d.ck[id].m){n.focus();return}
@@ -475,8 +492,8 @@ function ckHtml(d){
   const mk=dateMarks(d),inp=(r,k,lab,ph)=>'<input type="text" class="ckd'+(mk[r.id+":"+k]?" "+mk[r.id+":"+k]:"")+'" data-ckd="'+esc(r.id)+'" data-dk="'+k+'" value="'+esc(r[k]||"")+'" maxlength="30" placeholder="'+(ph||"날짜")+'" autocomplete="off" title="'+esc(r[k]||"서류에 적힌 "+lab+" 적기")+'" aria-label="'+esc(r.n)+" "+lab+'">';
   ckRows(d).forEach(r=>{const t=ckHint(d.ckCat,r.n),id=esc(r.id);
     h+='<li data-key="ck-'+id+'" class="'+(r.s||"")+'"><div class="ck-r'+(has3(r)?" r3":"")+'"><span class="nm">'+esc(r.n)+(r.own?' <em class="own">추가</em>':"")+(t?"<small>"+esc(t)+"</small>":"")+'</span>'+(has3(r)?'<span class="ckd3">'+D3.map(k=>'<label data-key="'+id+"-"+k[0]+'">'+inp(r,k[0],k[1]+"일",k[1])+'<span aria-hidden="true">'+k[1]+"</span></label>").join("")+"</span>":inp(r,"d","날짜"))+'<span class="s3" role="group" aria-label="'+esc(r.n)+' 상태">'+
-      Object.keys(CKS).map(k=>'<button type="button" class="'+k+'" data-act="cks" data-id="'+id+'" data-k="'+k+'" aria-pressed="'+(r.s===k)+'">'+CKS[k]+"</button>").join("")+
-      '</span><button type="button" class="mb'+(r.m?" has":"")+'" data-act="ckm" data-id="'+id+'" title="메모" aria-label="'+esc(r.n)+' 메모">'+MEMOIC+'</button><button type="button" class="x" data-act="ckx" data-id="'+id+'" aria-pressed="'+(r.s==="no")+'" title="'+(r.s==="no"?"다시 살리기":"취소선 긋기 (해당 없음)")+'" aria-label="'+esc(r.n)+(r.s==="no"?" 다시 살리기":" 취소선 긋기")+'">'+(r.s==="no"?BACKIC:XICON)+"</button></div>"+
+      ["ok","re"].map(k=>'<button type="button" class="'+k+'" data-act="cks" data-id="'+id+'" data-k="'+k+'" aria-pressed="'+(r.s===k)+'">'+CKS[k]+"</button>").join("")+
+      '</span><button type="button" class="mb'+(r.m?" has":"")+'" data-act="ckm" data-id="'+id+'" title="메모" aria-label="'+esc(r.n)+' 메모">'+MEMOIC+'</button><button type="button" class="x" data-act="ckx" data-id="'+id+'" aria-pressed="'+(r.s==="no")+'" title="'+(r.s==="no"?"다시 살리기":"해당 없음 (취소선 긋기)")+'" aria-label="'+esc(r.n)+(r.s==="no"?" 다시 살리기":" 취소선 긋기")+'">'+(r.s==="no"?BACKIC:XICON)+"</button></div>"+
       (ckOpen.has(r.id)||(r.s==="re"&&!r.m)?'<div class="ckmw"><input type="text" class="ckmemo" data-ck="'+id+'" value="'+esc(r.m||"")+'" maxlength="200" placeholder="무엇을 다시 봐야 하는지 적기" aria-label="'+esc(r.n)+' 메모"><button type="button" class="btn" data-act="ckmok" data-id="'+id+'">등록</button></div>':
         r.m?'<button type="button" class="ckmt" data-act="ckm" data-id="'+id+'" title="눌러서 고치기"><span>'+esc(r.m)+'</span><small>고치기</small></button>':"")+(r.own&&r.s==="no"?'<button type="button" class="link ckdel" data-act="ckdel" data-id="'+id+'">직접 추가한 서류예요. 목록에서 완전히 지우기</button>':"")+"</li>"});
   return h+"</ul>"+(left?'<div class="ck-all"><button type="button" class="ghost" data-act="ckall">'+(left===ckRows(d).length?"서류 ":"남은 서류 ")+left+"개 모두 확인</button></div>":"")+'<form class="ck-f" id="ckForm" autocomplete="off"><input type="text" id="ckNew" maxlength="60" placeholder="더 필요한 증빙서류 이름 적기" aria-label="추가할 서류 이름"><button type="submit" class="ghost">추가</button>'+
@@ -486,10 +503,10 @@ const BACKIC='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-
 const MEMOIC='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3h11v7.5L10 13.5H2.5zM5 6h6M5 8.8h3.5"/></svg>';
 
 /* ---------- 서류 날짜 ----------
-   지출결의서와 검수조서는 발의·납품·청구일을 따로 적는다. 작성일은 쓰지 않는다(예전에 적어 둔 값 d는 저장소에만 남아 있고 화면·비교·검색·내보내기에는 나오지 않는다).
+   지출결의서와 검수조서는 발의·납품·검수일을 따로 적는다(d1·d2·d3). 작성일은 쓰지 않는다(예전에 적어 둔 값 d는 저장소에만 남아 있고 화면·비교·검색·내보내기에는 나오지 않는다).
    흐름: 추진 계획 보고 → 알림 → 견적 → 계약 → 지출. 같은 날은 괜찮은 것으로 본다.
    bad 확정된 기준을 어긴 것 / tip 상황에 따라 괜찮을 수 있는 것(견적서가 계획보다 빠름, 예산청구서) */
-const D3=[["d1","발의"],["d2","납품"],["d3","청구"]];
+const D3=[["d1","발의"],["d2","납품"],["d3","검수"]];
 const has3=r=>/^(지출결의서|검수조서)$/.test(String(r.n).trim());
 function ckDate(r){return has3(r)?D3.filter(k=>r[k[0]]).map(k=>k[1]+" "+r[k[0]]).join(" · "):r.d||""}
 /* 손으로 적은 날짜를 읽는다: 12/8, 12.8, 2026.12.8, 12월 8일, 12/3~12/5, 1208. 해를 안 적었으면 처리일자에서 45일 뒤까지 중 가장 가까운 지난 날로 본다 */
@@ -512,7 +529,7 @@ function dateCheck(d){
   const late=(x,y,lv)=>{if(later(x,y))add(lv||"bad",w(x)+josa(x.n,"이","가")+" "+w(y)+"보다 늦어요",x,y)},early=(x,y,lv)=>{if(later(y,x)){add(lv||"bad",w(x)+josa(x.n,"이","가")+" "+w(y)+"보다 빨라요",x,y);return true}};
   const first=l=>l.slice().sort((x,y)=>x.s<y.s?-1:1)[0];      /* '최초 계획 보고'를 따로 더해 두었으면 가장 빠른 것으로 본다 */
   const rep=first(pick(/계획.*보고/)),not=first(pick(/계획.*알림/)),est=pick(/견적서/),con=pick(/계약서/),del=pick(/거래명세서/),tax=pick(/계산서/),bud=pick(/^예산청구서/);
-  const ins=one("검수조서","d2","납품일"),pay=one("지출결의서","d3","청구일");
+  const ins=one("검수조서","d2","납품일");
   if(rep&&not&&rep.k!==not.k)early(not,rep);
   [rep,not].forEach((p,i,l)=>{if(p&&!(i&&l[0]&&l[0].k===p.k))con.concat(del).forEach(x=>late(p,x))});
   est.forEach(e=>{con.concat(del).forEach(x=>late(e,x));if(!(rep&&early(e,rep,"tip"))&&not)early(e,not,"tip")});
@@ -524,8 +541,6 @@ function dateCheck(d){
   con.forEach(c=>del.forEach(x=>late(c,x)));
   tax.forEach(t=>del.forEach(x=>early(t,x)));
   bud.forEach(b=>{if(rep)early(b,rep,"tip");del.forEach(x=>late(b,x,"tip"))});
-  if(pay){const l=rows.filter(r=>!has3(r)&&!/^예산청구서/.test(r.n)).map(r=>get(r,"d")).concat([ins]).filter(x=>x&&later(x,pay));
-    if(l.length){add("bad",l.map(w).join(", ")+josa(l[l.length-1].n,"이","가")+" "+w(pay)+"보다 늦어요",pay,...l);out[out.length-1].id="pay"}}
   return out.sort((x,y)=>(x.lv==="tip")-(y.lv==="tip"));
 }
 /* 안 맞는 날짜를 검토 사항에 넣기. 넣은 줄은 dk로 이어 두어, 날짜를 고쳤는데도 안 맞으면 같은 줄의 글만 바뀐다(손으로 고친 줄은 그대로) */

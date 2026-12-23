@@ -116,9 +116,12 @@ function docLine(d, late) {
 /* 제출 서류 체크리스트 진행률 — 사이트의 ckRows/ckCount/ckTop과 같은 셈 */
 function ckCount(d) {
   if (d.type !== "exp" || !d.ckCat || !d.ck || typeof d.ck !== "object") return null;
-  const rows = Object.keys(d.ck).map(k => Object.assign({ k }, d.ck[k], k === "top" ? { n: "지출결의서" } : {})).filter(r => r.n && !r.del);
+  const rows = Object.keys(d.ck).map(k => Object.assign({ k }, d.ck[k], k === "top" ? { n: "지출결의서" } : k === "rcv" ? { n: "수령대장" } : {})).filter(r => r.n && !r.del);
   if (!rows.some(r => r.n === "지출결의서")) rows.push({ n: "지출결의서" });
   else if (rows.some(r => r.k !== "top" && r.n === "지출결의서")) { const i = rows.findIndex(r => r.k === "top"); if (i >= 0) rows.splice(i, 1); }
+  /* 예전에 한 줄이던 '견적서/비교견적서'는 사이트처럼 두 줄로 센다 */
+  rows.filter(r => r.n === "견적서/비교견적서" && !r.own).forEach(r => rows.push({ n: "비교견적서", s: r.x || r.s === "no" ? "no" : r.s === "ok" ? "ok" : "" }));
+  if (d.ckCat === "도서(검사)구입비" && !rows.some(r => r.n === "수령대장")) rows.push({ n: "수령대장" });
   const live = rows.filter(r => !r.x && r.s !== "no");
   return { ok: live.filter(r => r.s === "ok").length, re: live.filter(r => r.s === "re").length, all: live.length };
 }
