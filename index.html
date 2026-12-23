@@ -56,13 +56,14 @@ function apply(l){
   var p=P[l.pal]||P.sky,s=root.style;
   s.setProperty("--b",p.b);s.setProperty("--a",p.a);
   T.forEach(function(t,i){s.setProperty("--p-"+t,p.p[i]);s.setProperty("--k-"+t,p.k[i])});
+  if(l.th==="light"||l.th==="dark")root.setAttribute("data-theme",l.th);else root.removeAttribute("data-theme");
   var f=F[l.font]?l.font:"pair";
   if(f==="pair")root.removeAttribute("data-font");else root.setAttribute("data-font",f);
   var u=F[f].u;
   if(u&&!loaded[f]){loaded[f]=1;var k=document.createElement("link");k.rel="stylesheet";k.href="https://fonts.googleapis.com/css2?"+u+"&display=swap";document.head.appendChild(k)}
 }
-var look={pal:"sky",font:"pair"};
-try{var r=JSON.parse(localStorage.getItem("reviewnote-look")||"null");if(r&&P[r.pal])look.pal=r.pal;if(r&&F[r.font])look.font=r.font}catch(e){}
+var look={pal:"sky",font:"pair",th:"auto"};
+try{var r=JSON.parse(localStorage.getItem("reviewnote-look")||"null");if(r&&P[r.pal])look.pal=r.pal;if(r&&F[r.font])look.font=r.font;if(r&&/^(light|dark)$/.test(r.th))look.th=r.th}catch(e){}
 apply(look);
 window.__look={P:P,F:F,cur:look,apply:apply};
 })();
@@ -155,7 +156,7 @@ window.__look={P:P,F:F,cur:look,apply:apply};
 </style>
 <div class="app">
 <header class="top">
-  <h1>혁신사업단 업무 노트</h1>
+  <h1><span class="tt">혁신사업단 업무 노트</span></h1>
   <a class="bdlink" id="boardLink" href="https://ghuinno26.github.io/jiphaeng-board/" target="_blank" rel="noopener" title="혁신지원사업 집행 현황판 (새 탭)" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="m7 13 3-3 3 2 4-4M12 17v3M8 21h8"/></svg>집행현황<svg class="ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 16 16 8M9 8h7v7"/></svg></a>
   <a class="bdlink" id="guideLink" href="https://ghuinno26.github.io/jichim-chatbot/" target="_blank" rel="noopener" title="사업비 지침 챗봇 (새 탭)" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 3.5 4.5v13c3.5 0 6.5.5 8.5 2 2-1.5 5-2 8.5-2v-13C17 4.5 14 5 12 6.5zM12 6.5v13"/></svg>지침 챗봇<svg class="ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 16 16 8M9 8h7v7"/></svg></a>
   <span class="badge warn" id="sync" hidden>연결 중…</span>
@@ -413,6 +414,7 @@ window.__look={P:P,F:F,cur:look,apply:apply};
       <div class="lhead" id="listHead">
       <div class="paper-head">
         <h2 id="paperTitle"></h2>
+        <div class="lq" role="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.6-4.6"/></svg><input id="listQ" type="text" enterkeyhint="search" autocomplete="off" maxlength="60"><button type="button" id="listQx" data-act="lqx" aria-label="검색 지우기" hidden><svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m3 3 8 8M11 3l-8 8"/></svg></button></div>
         <button type="button" class="ghost" id="upBtn" data-act="listup">맨 위로</button>
         <button type="button" class="ghost" id="newBtn" data-act="new">새 서류</button>
       </div>
@@ -589,8 +591,8 @@ window.__look={P:P,F:F,cur:look,apply:apply};
 .sw i{width:26px;height:26px;border-radius:50%;flex:none}
 .sw[aria-pressed="true"],.fo[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
 .dock-row input{flex:1 1 auto;min-width:0;max-width:260px;height:40px;border:1.5px solid var(--line);border-radius:999px;background:var(--bg);padding:0 14px;margin-left:3px}
-body.docked .app{padding-bottom:346px}
-body.docked .toast{bottom:338px}
+body.docked .app{padding-bottom:calc(var(--dh,346px) + 10px)}
+body.docked .toast{bottom:calc(var(--dh,346px) + 8px)}
 .tkh .who{margin-top:0}
 .person h4 .who{font-size:14px;padding:3px 9px;margin-top:0}
 </style>
@@ -598,6 +600,7 @@ body.docked .toast{bottom:338px}
   <div class="dock-in">
     <div class="dock-top"><strong>꾸미기</strong><button type="button" class="link" data-act="look">닫기</button></div>
     <div class="dock-row"><span class="dock-lab" id="palLab">색</span><div class="opts" id="palOpts" role="group" aria-labelledby="palLab"></div></div>
+    <div class="dock-row"><span class="dock-lab" id="thLab">밝기</span><div class="opts" id="thOpts" role="group" aria-labelledby="thLab"></div></div>
     <div class="dock-row"><span class="dock-lab" id="fontLab">글꼴</span><div class="opts" id="fontOpts" role="group" aria-labelledby="fontLab"></div></div>
     <div class="dock-row"><span class="dock-lab" id="penLab">고정 표시</span><div class="opts" id="penOpts" role="group" aria-labelledby="penLab"></div></div>
     <form class="dock-row" id="nameForm2" autocomplete="off"><label class="dock-lab" for="nameInput2">이름</label><input id="nameInput2" type="text" maxlength="12" placeholder="항목에 표시할 이름"><button class="fo" type="submit">저장</button></form>
@@ -711,7 +714,7 @@ mark{background:var(--s-again);color:var(--s-again-ink);border-radius:3px;paddin
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script type="module" src="app.js?v=56"></script>
+<script type="module" src="app.js?v=57"></script>
 <style>.ti .tp{display:block;font-weight:500;font-size:13px;line-height:1.4;color:color-mix(in srgb,var(--ink) 74%,var(--muted));margin-bottom:1px}.ti .tn{display:block}.ti .tm{display:none;font-weight:400;font-size:13px;color:var(--muted);margin-left:9px}@container docs (min-width:900px){.sp .ti .tm{display:inline}.sp .meta{display:none!important}.sp .r1 .ti{align-self:center}}
 @container docs (max-width:899px){.row-main{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;align-items:end}.r1{display:contents}.r1 .ti,.row-main .meta{grid-column:1/-1}.r1 .st{grid-column:2;grid-row:3/6;align-self:end}.row-main>.due,.row-main>.pgs{grid-column:1;justify-self:start}}</style>
 <style>@media (min-width:1100px){.wide .two{grid-template-areas:"a a" "b c"}.wide .ta{flex-direction:row;align-items:flex-end;gap:12px}
@@ -746,5 +749,23 @@ mark{background:var(--s-again);color:var(--s-again-ink);border-radius:3px;paddin
 .pager{display:flex;flex-wrap:wrap;justify-content:center;gap:2px;padding:12px 12px 14px;border-top:1px solid var(--line)}.pager[hidden]{display:none}.pager button{flex:0 1 42px;min-width:32px;height:44px;border-radius:12px;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap}.pager .nx{flex:0 0 48px;font-size:14px;color:var(--ink)}.pager .nx:disabled{opacity:.35}.pager button[aria-current]{background:var(--accent);color:var(--on-accent)}.pager p{flex:1 1 100%;margin:4px 0 0;text-align:center;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}</style>
 <style>.cfs{display:flex;gap:6px}.cfs button{flex:1;height:40px;padding:0 10px;border-radius:10px;border:1px solid var(--line);font-weight:600;font-size:14px;color:var(--muted);white-space:nowrap}.cfs button:hover{border-color:var(--accent)}.cfs button[aria-pressed="true"]{border-color:transparent;background:var(--accent-soft);color:var(--accent-ink)}
 @media (min-width:1100px){.wide .ta .cfm{flex:none}.wide .ta .cfs button{height:42px}}</style>
+<style>/* 제목: 굵은 글씨 아래 옅은 형광펜(꾸미기 색을 따라간다). 글꼴을 따로 고르면 그 글꼴의 굵은 글씨로 */
+.top h1{overflow:visible;font-family:var(--fb);font-weight:800;font-size:26px;letter-spacing:-.035em}:root[data-font="jua"] .top h1,:root[data-font="batang"] .top h1,:root[data-font="plex"] .top h1{font-family:var(--display);font-weight:var(--dw)}
+.tt{position:relative;display:inline-block;isolation:isolate;white-space:nowrap}.tt::before{content:"";position:absolute;z-index:-1;left:-6px;right:-6px;bottom:1%;height:40%;background:var(--hl);-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20300%2020%22%20preserveAspectRatio%3D%22none%22%3E%3Cpath%20d%3D%22M3%205.5C40%202.8%2096%204.6%20150%203.6S256%202.2%20297%204.4c1.6%203.4.6%208.6-.8%2012.4C250%2018.6%20196%2016.4%20148%2017.6S44%2019%202.2%2016.6C.4%2013.2%201%208.6%203%205.5Z%22/%3E%3C/svg%3E") center/100% 100% no-repeat;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20300%2020%22%20preserveAspectRatio%3D%22none%22%3E%3Cpath%20d%3D%22M3%205.5C40%202.8%2096%204.6%20150%203.6S256%202.2%20297%204.4c1.6%203.4.6%208.6-.8%2012.4C250%2018.6%20196%2016.4%20148%2017.6S44%2019%202.2%2016.6C.4%2013.2%201%208.6%203%205.5Z%22/%3E%3C/svg%3E") center/100% 100% no-repeat}
+@media (max-width:619px){.top h1{font-size:20px}.top::before{content:"";order:3;flex:1 0 100%;height:0;margin-top:-8px}.top .tq{min-width:0}.top .tq input{min-width:0}}
+@media (max-width:389px){.top h1{font-size:18px}.top .btns .ib{width:37px}}
+/* 탭마다 검색 */
+.paper-head h2{flex:none}.lq{position:relative;flex:1 1 auto;max-width:620px;min-width:0;margin-left:auto}.lq>svg{position:absolute;left:12px;top:50%;width:17px;height:17px;margin-top:-8.5px;color:var(--muted);pointer-events:none}.lq input{width:100%;height:40px;border:1.5px solid var(--line);border-radius:12px;background:var(--paper);padding:0 38px 0 36px;font-size:14.5px}.lq input::placeholder{color:var(--muted);opacity:1}.lq input:focus{outline:0;border-color:var(--accent)}.lq button{position:absolute;right:4px;top:4px;width:32px;height:32px;border-radius:9px;display:grid;place-items:center;color:var(--muted)}.lq button:hover{background:var(--bg);color:var(--ink)}#upBtn{margin:0}.paper-head .ghost{flex:none}
+.lqh{display:block;margin-top:3px;font-weight:400;font-size:13px;line-height:1.5;color:var(--muted)}.lqh>span{display:block}.lqh b{font-weight:600}.none-yet .link{white-space:nowrap}
+@media (max-width:619px){.paper-head{flex-wrap:wrap;gap:8px}.paper-head h2{flex:1 1 auto}.lq{order:5;flex:1 1 100%;max-width:none}.lq input{height:42px;font-size:16px}.lq button{top:5px}}
+/* 다른 사람이 바꾼 서류의 점, 화면 낭독용 글 */
+.ti{position:relative}.nwd{position:absolute;left:-10px;top:7px;width:7px;height:7px;border-radius:50%;background:#E0414C}.vhid{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* 앞뒤 서류 */
+.dnav{flex:none;display:flex;align-items:center;gap:2px;margin-left:auto;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}.dnav>span{min-width:44px;text-align:center}.dnav button{width:36px;height:36px;border-radius:10px;display:grid;place-items:center}.dnav button:disabled{opacity:.3;cursor:default}.dnav button:not(:disabled):hover{background:color-mix(in srgb,currentColor 12%,transparent)}
+.hint.snt{margin:-2px 0 6px;font-variant-numeric:tabular-nums}
+/* 휴대폰 꾸미기: 옆으로 밀지 않아도 다 보이게 줄을 바꾼다 */
+.dock-in{max-height:calc(100vh - 60px);max-height:calc(100dvh - 60px);overflow-y:auto}
+@media (max-width:939px){.dock .opts{flex-wrap:wrap;overflow:visible;gap:7px}.dock-row{align-items:flex-start}.dock-lab{padding-top:13px}}
+@media (max-width:619px){.dock-in{padding:8px 14px 12px;gap:4px}.dock-top{position:sticky;top:-8px;z-index:1;background:var(--paper);padding:6px 0}.dock-lab{width:50px;font-size:12.5px}.dock .fo{height:38px;padding:0 11px;font-size:13.5px}#palOpts,#mycolOpts{display:grid;flex:1;gap:5px}#palOpts{grid-template-columns:repeat(6,minmax(0,1fr))}#mycolOpts{grid-template-columns:repeat(5,minmax(0,1fr))}.dock .sw{flex-direction:column;justify-content:center;gap:3px;height:54px;padding:0;border-radius:12px;font-size:12px}.dock .sw i{width:22px;height:22px}}</style>
 </body>
 </html>
