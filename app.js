@@ -12,7 +12,7 @@ const CFG = {
 };
 
 const KEY = "reviewnote";
-const TYPES = [{k:"plan",name:"추진계획"},{k:"chg",name:"계획서(붙임)변경"},{k:"exp",name:"지출결의서"},{k:"bud",name:"예산청구서"},{k:"etc",name:"기타(혁신)"},{k:"etc2",name:"기타(그 외)"}];
+const TYPES = [{k:"plan",name:"추진계획"},{k:"exp",name:"지출결의서"},{k:"bud",name:"예산청구서"},{k:"etc",name:"기타(혁신)"},{k:"etc2",name:"기타(그 외)"},{k:"chg",name:"계획서(붙임)변경"}];
 const STATUS = {review:"검토중","return":"반송"};   /* 예전의 "재접수" 상태는 검토중으로 보여 준다 */
 const SECS = [{k:"first",name:"검토 사항"}];   /* 예전 "재접수 확인" 칸에 적은 항목도 여기에 함께 보여 준다 */
 const DOW = ["일","월","화","수","목","금","토"];
@@ -321,12 +321,11 @@ function renderBig(){
 window.addEventListener("resize",()=>{if(ui.big)renderBig()});
 /* ---------- 서류철 ---------- */
 function renderTabs(){
-  let h="";
-  TYPES.forEach(t=>{
+  let h="";const memo='<button type="button" role="tab" class="tab mm" data-act="tab" data-k="'+MEMO+'" aria-selected="'+(ui.tab===MEMO)+'">메모'+(S.memos.length?'<span class="c">'+S.memos.length+"</span>":"")+"</button>";
+  TYPES.forEach(t=>{if(t.k==="chg")h+=memo;      /* 계획서(붙임)변경은 메모 뒤, 맨 끝에 둔다 */
     const c=S.docs.filter(d=>d.type===t.k&&!d.done).length;
     h+='<button type="button" role="tab" class="tab '+t.k+'" data-act="tab" data-k="'+t.k+'" aria-selected="'+(ui.tab===t.k)+'">'+t.name+(c?'<span class="c">'+c+"</span>":"")+"</button>";
   });
-  h+='<button type="button" role="tab" class="tab mm" data-act="tab" data-k="'+MEMO+'" aria-selected="'+(ui.tab===MEMO)+'">메모'+(S.memos.length?'<span class="c">'+S.memos.length+"</span>":"")+"</button>";
   $("tabs").innerHTML=h;$("paper").className="paper "+(ui.tab===MEMO?"mm":ui.tab)+(ui.tab===TYPES[0].k?" t0":"");
 }
 /* ---------- 메모 탭: 대화와 별개로 적어 두는 팀 메모 ---------- */
