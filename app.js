@@ -332,8 +332,16 @@ function progress(d){
   d.items.forEach(i=>{t+='<i'+(i.ok?' class="on"':"")+"></i>"});
   return '<span class="prog"><span class="ticks" aria-hidden="true">'+t+'</span><span class="pl">수정 </span>'+ok+"/"+d.items.length+"</span>";
 }
+/* 휴대폰(좁은 화면)에서는 10건씩 나눠 보여 준다. PC는 그대로 스크롤 */
+const PER=10;
+function pagerHtml(p,n,len){
+  const s=Math.max(1,Math.min(p-2,n-4)),b=(k,t,c)=>'<button type="button" data-act="pg" data-n="'+k+'"'+(c||"")+">"+t+"</button>";let h=b(p-1,"이전",' class="nx"'+(p===1?" disabled":""));
+  for(let k=s;k<=Math.min(n,s+4);k++)h+=b(k,k,' aria-label="'+k+'페이지"'+(k===p?' aria-current="page"':""));
+  return h+b(p+1,"다음",' class="nx"'+(p===n?" disabled":""))+"<p>"+((p-1)*PER+1)+"–"+Math.min(p*PER,len)+" / "+len+"건</p>";
+}
+function listStart(){const y=$("paper").getBoundingClientRect().top;if($("listHead").classList.contains("stuck")&&!NARROW.matches&&y<0)window.scrollTo(0,window.scrollY+y)}
 function renderList(){
-  if(ui.tab===MEMO){$("filt").hidden=true;$("rows").classList.remove("nodue");renderMemos();return}
+  if(ui.tab===MEMO){$("pager").hidden=true;$("filt").hidden=true;$("rows").classList.remove("nodue");renderMemos();return}
   $("rows").classList.remove("memos");$("newBtn").hidden=false;
   const every=S.docs.filter(d=>d.type===ui.tab),act=every.filter(d=>!d.done),dep=d=>deptList(d.dept);
   const depts=[...new Set(every.flatMap(dep))].sort((x,y)=>{const i=DEPTS.indexOf(x),j=DEPTS.indexOf(y);return (i<0?99:i)-(j<0?99:j)||x.localeCompare(y,"ko")});
@@ -354,9 +362,13 @@ function renderList(){
   /* 넓은 화면에서는 줄마다 처리일·마감·수정·등록·상태를 칸으로 나눠 표처럼 보여 준다 (서류철 폭 기준, CSS @container) */
   let h=open.length?'<li class="rows-head" aria-hidden="true"><span></span><span class="hg"><span>건명</span><span>처리일</span><span>마감</span><span>'+(ui.tab==="exp"&&open.some(d=>d.ckCat)?"서류 · 수정":"수정")+'</span><span>등록</span><span class="hs">상태</span></span><span class="hp"></span></li>':"";
   const nil=c=>'<span class="nil '+c+'">—</span>';
-  const np=open.filter(d=>d.pin).length;
-  open.forEach((d,n)=>{
-    if(np&&np<open.length&&(n===0||n===np))h+='<li class="grp">'+(n?"그 밖의 서류 <b>"+(open.length-np):"고정 <b>"+np)+"</b></li>";
+  const np=open.filter(d=>d.pin).length,pages=NARROW.matches?Math.ceil(open.length/PER):1;
+  if(ui.pgTab!==ui.tab){ui.pgTab=ui.tab;ui.pg=1}
+  if(ui.seek){const i=open.findIndex(d=>d.id===ui.seek);if(i>=0){ui.pg=Math.floor(i/PER)+1;ui.seek=""}}
+  ui.pg=Math.max(1,Math.min(ui.pg||1,pages||1));const off=pages>1?(ui.pg-1)*PER:0;
+  $("pager").hidden=!(pages>1);$("pager").innerHTML=pages>1?pagerHtml(ui.pg,pages,open.length):"";
+  (pages>1?open.slice(off,off+PER):open).forEach((d,i)=>{const n=off+i;
+    if(np&&np<open.length&&(i===0||n===np))h+='<li class="grp">'+(n>=np?"그 밖의 서류 <b>"+(open.length-np):"고정 <b>"+np)+"</b></li>";
     const m1=[d.type==="exp"&&splitTitle(d.title)[1]!==d.ckCat?d.ckCat:"",d.dept,SIMPLE[d.type]?"":d.program].filter(Boolean).join(" · "),m2=[d.date?shortDate(d.date)+" 처리":"",whoLine(d)].filter(Boolean).join(" · "),ed=edited(d);
     h+='<li class="row'+(d.pin?" pinned":"")+(splitTitle(d.title)[0]?" sp":"")+'"><button type="button" class="chk" data-act="done" data-id="'+d.id+'" aria-label="'+esc(d.title||"제목 없는 서류")+' 완료로 표시">'+CHECK+"</button>"+
       '<button type="button" class="row-main" data-act="open" data-id="'+d.id+'"><span class="r1"><span class="ti'+(d.title?"":" none")+'">'+titleHtml(d,m1)+'</span><span class="st '+(fixed(d)?"fixed":d.status)+'">'+stName(d)+"</span></span>"+
@@ -1252,7 +1264,7 @@ document.addEventListener("click",e=>{
     case "evundo":ev=S.events.find(v=>v.id===id);if(ev){ev.done=false;patch("events",id,{done:false});renderCal();renderDay()}break;
     case "evdel":ev=S.events.find(v=>v.id===id);if(ev){S.events=S.events.filter(v=>v.id!==id);toss("events",ev);logEv("evdel",ev);renderCal();renderDay();toast("일정을 삭제했어요.",()=>{untoss("events",ev)})}break;
     case "toggledone":ui.doneEv=!ui.doneEv;renderDay();break;
-    case "tab":ui.tab=b.dataset.k;ui.arch=false;ui.fSt=ui.fDept="";ui.archM={};lsSet(KEY+"-tab",ui.tab);renderTabs();renderList();
+    case "tab":ui.tab=b.dataset.k;ui.arch=false;ui.fSt=ui.fDept="";ui.pg=1;ui.archM={};lsSet(KEY+"-tab",ui.tab);renderTabs();renderList();
       tabIntoView();break;
     case "ckchg":ui.ckChg=!ui.ckChg;renderSheet();x=$("sheet").querySelector('[data-act="ckchg"]');if(x)x.focus();break;
     case "ckcat":d=docOf(ui.open);if(!d||!CKT[b.dataset.k])break;ui.ckChg=false;if(d.ckCat===b.dataset.k){renderSheet();break}
@@ -1272,14 +1284,16 @@ document.addEventListener("click",e=>{
     case "ckadd":x=$("ckNew");if(x){x.scrollIntoView({block:"center"});x.focus()}break;
     case "cksend":d=docOf(ui.open);if(d){const l=ckUnsent(d),q={};if(!l.length)break;l.forEach(r=>Object.assign(q,ckLink(d,r.id,"")));patch("docs",d.id,q);logDoc("item",d);renderAll();toast("검토 사항에 "+l.length+"건을 넣었어요.")}break;
     case "dept":pickDept(b.dataset.k);$("fDept").focus();hideDepts();break;
-    case "fst":ui.fSt=b.dataset.k;renderList();x=$("filt").querySelector('[data-act="fst"][aria-pressed="true"]');if(x)x.focus();break;
-    case "fclear":ui.fSt=ui.fDept="";renderList();break;
+    case "fst":ui.fSt=b.dataset.k;ui.pg=1;renderList();listStart();x=$("filt").querySelector('[data-act="fst"][aria-pressed="true"]');if(x)x.focus();break;
+    case "fclear":ui.fSt=ui.fDept="";ui.pg=1;renderList();listStart();break;
+    case "pg":ui.pg=+b.dataset.n;renderList();document.querySelector(".docs").scrollIntoView({block:"start"});x=$("pager").querySelector("[aria-current]");if(x)x.focus({preventScroll:true});break;
+    case "listup":window.scrollTo({top:0,behavior:window.matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"});break;
     case "archm":x=b.dataset.k;ui.archM[x]=b.getAttribute("aria-expanded")!=="true";renderList();x=[...$("arch").querySelectorAll(".arch-m")].find(n=>n.dataset.k===b.dataset.k);if(x)x.focus();break;
     case "trash":ui.menu=false;ui.trash=true;trashList=null;renderPanel();loadTrash();break;
     case "trback":x=(trashList||[]).find(t=>t.id===id);if(x){untoss(x.c,Object.assign({},x.data,{id:x.id}));trashList=trashList.filter(t=>t!==x);renderPanel();toast("되살렸어요.")}break;
     case "bkget":b.disabled=true;getBackup(b.dataset.k).catch(e=>{console.error(e);toast("백업을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.")}).then(()=>{b.disabled=false});break;
     case "arch":ui.arch=!ui.arch;renderList();break;
-    case "new":d={id:uid(),type:ui.tab,title:"",status:"review",dept:"",program:"",date:TODAY,due:"",dueT:"",reason:"",done:false,cal:false,memo:"",items:[],notes:[],by:ui.name,ts:clock()};S.docs.push(d);create("docs",d);ui.newDate=d.date;renderAll();openDoc(d.id,true);nameHint();break;
+    case "new":d={id:uid(),type:ui.tab,title:"",status:"review",dept:"",program:"",date:TODAY,due:"",dueT:"",reason:"",done:false,cal:false,memo:"",items:[],notes:[],by:ui.name,ts:clock()};S.docs.push(d);create("docs",d);ui.newDate=d.date;ui.seek=d.id;renderAll();openDoc(d.id,true);nameHint();break;
     case "open":if(ui.feed)closePanel();closeTopRes();openDoc(id,false);break;
     case "close":closeDoc();break;
     case "save":d=docOf(ui.open);if(!d)break;commitDrafts(d);
@@ -1350,7 +1364,7 @@ document.addEventListener("input",e=>{
 });
 document.addEventListener("change",e=>{if(e.target.id!=="fType")return;const d=docOf(ui.open),k=e.target.value;if(!d||k===d.type)return;const was=d.type,did=d.id,go=(t)=>{const n=docOf(did);if(!n)return;n.type=t;patch("docs",did,{type:t});ui.tab=t;renderAll()};
   go(k);logDoc("edit",d);toast("'"+typeName(k)+"' 탭으로 옮겼어요.",()=>go(was))});
-document.addEventListener("change",e=>{if(e.target.id==="fDeptSel"){ui.fDept=e.target.value;renderList();const s=$("fDeptSel");if(s)s.focus()}});
+document.addEventListener("change",e=>{if(e.target.id==="fDeptSel"){ui.fDept=e.target.value;ui.pg=1;renderList();listStart();const s=$("fDeptSel");if(s)s.focus()}});
 document.addEventListener("focusin",e=>{if(e.target.id==="fDept")showDepts()});
 document.addEventListener("mousedown",e=>{if(e.target.closest("#dpick,[data-act=dwsend]"))e.preventDefault();else if(e.target.id==="fDept"&&document.activeElement===e.target)showDepts()});
 document.addEventListener("focusout",e=>{if(e.target.id==="fDept"&&e.target.isConnected){setDept(deptFix(e.target.value));hideDepts()}});
@@ -1394,7 +1408,10 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
 window.addEventListener("pagehide",flushAll);
 window.addEventListener("resize",()=>{if(ui.open)fitAll()});
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{if(ui.open)fitAll()});
-NARROW.addEventListener("change",()=>{if(ui.room)renderCal()});
+NARROW.addEventListener("change",()=>{if(!ui.room)return;renderCal();if(ui.tab!==MEMO)renderList()});
+/* 목록 윗줄: 붙었는지(맨 위로 단추·모서리)와 높이(칸 이름 줄이 붙을 자리)를 챙긴다 */
+new IntersectionObserver(l=>{const e=l[l.length-1];$("listHead").classList.toggle("stuck",!e.isIntersecting&&e.boundingClientRect.top<0)}).observe($("lhTop"));
+new ResizeObserver(()=>{$("paper").style.setProperty("--lh",$("listHead").offsetHeight+"px")}).observe($("listHead"));
 window.addEventListener("online",setSync);window.addEventListener("offline",setSync);
 $("passShow").addEventListener("change",e=>{$("passInput").type=e.target.checked?"text":"password"});
 
