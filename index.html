@@ -157,6 +157,7 @@ window.__look={P:P,F:F,cur:look,apply:apply};
 <header class="top">
   <h1>혁신사업단 업무 노트</h1>
   <a class="bdlink" id="boardLink" href="https://ghuinno26.github.io/jiphaeng-board/" target="_blank" rel="noopener" title="혁신지원사업 집행 현황판 (새 탭)" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="m7 13 3-3 3 2 4-4M12 17v3M8 21h8"/></svg>집행현황<svg class="ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 16 16 8M9 8h7v7"/></svg></a>
+  <a class="bdlink" id="guideLink" href="https://ghuinno26.github.io/jichim-chatbot/" target="_blank" rel="noopener" title="사업비 지침 챗봇 (새 탭)" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 3.5 4.5v13c3.5 0 6.5.5 8.5 2 2-1.5 5-2 8.5-2v-13C17 4.5 14 5 12 6.5zM12 6.5v13"/></svg>지침 챗봇<svg class="ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 16 16 8M9 8h7v7"/></svg></a>
   <span class="badge warn" id="sync" hidden>연결 중…</span>
   <div class="tq" id="topQw" role="search" hidden>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.6-4.6"/></svg>
@@ -710,7 +711,7 @@ mark{background:var(--s-again);color:var(--s-again-ink);border-radius:3px;paddin
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script type="module" src="app.js?v=55"></script>
+<script type="module" src="app.js?v=56"></script>
 <style>.ti .tp{display:block;font-weight:500;font-size:13px;line-height:1.4;color:color-mix(in srgb,var(--ink) 74%,var(--muted));margin-bottom:1px}.ti .tn{display:block}.ti .tm{display:none;font-weight:400;font-size:13px;color:var(--muted);margin-left:9px}@container docs (min-width:900px){.sp .ti .tm{display:inline}.sp .meta{display:none!important}.sp .r1 .ti{align-self:center}}
 @container docs (max-width:899px){.row-main{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;align-items:end}.r1{display:contents}.r1 .ti,.row-main .meta{grid-column:1/-1}.r1 .st{grid-column:2;grid-row:3/6;align-self:end}.row-main>.due,.row-main>.pgs{grid-column:1;justify-self:start}}</style>
 <style>@media (min-width:1100px){.wide .two{grid-template-areas:"a a" "b c"}.wide .ta{flex-direction:row;align-items:flex-end;gap:12px}
@@ -722,9 +723,10 @@ mark{background:var(--s-again);color:var(--s-again-ink);border-radius:3px;paddin
 <style>@media (min-width:940px) and (min-height:680px){.cal{position:sticky;top:14px;max-height:calc(100vh - 28px);overflow-y:auto}}</style>
 <style>.cal-sum{display:none}@media (max-width:619px){.cal-sum{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:0 6px;text-align:left;font-size:15px}.cal-sum span{color:var(--muted);font-size:14px}.cal-sum em{margin-left:auto;font-style:normal;font-size:13px;font-weight:600;color:var(--accent);background:var(--accent-soft);padding:6px 12px;border-radius:10px}
 .cal.fold{padding:8px 12px;border-radius:18px}.cal.fold>*:not(.cal-sum){display:none}.cols{gap:14px}
-.top{gap:8px 6px;padding-bottom:10px}.top h1{font-size:20px}.top .badge{margin-left:0;order:1}.top .btns{order:2;flex:none;margin-left:auto;gap:0}.ib{flex:none;width:40px;height:42px;font-size:0;gap:0}.ib .n{margin-left:2px;top:3px}.top .tq{order:3;flex:1 1 0}.top .bdlink{order:4;height:42px;border-radius:12px;display:flex;align-items:center}}</style>
+.top{gap:8px 6px;padding-bottom:10px}.top h1{font-size:20px}.top .badge{margin-left:0;order:1}.top .btns{order:2;flex:none;margin-left:auto;gap:0}.ib{flex:none;width:40px;height:42px;font-size:0;gap:0}.ib .n{margin-left:2px;top:3px}.top .tq{order:3;flex:1 1 0}.top .bdlink{order:4;height:42px;border-radius:12px;display:flex;align-items:center}.top .bdlink[hidden]{display:none}}
+@media (max-width:419px){.top .bdlink{padding:0 10px}.top .bdlink svg{display:none}}@media (max-width:389px){.top .tq{flex-basis:40%}}</style>
 <style>:root{--accent-ink:color-mix(in srgb,var(--accent) 80%,var(--ink));--muted:#5F687C;--sun:#C93A4F}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--accent-ink:var(--accent);--muted:#9AA3B8;--sun:#FF8E9B}}:root[data-theme="dark"]{--accent-ink:var(--accent);--muted:#9AA3B8;--sun:#FF8E9B}
-#boardLink,.badge:not(.warn):not(.bad),.ghost,.band.neutral,.cal-sum em,.fst button[aria-pressed="true"],.dwarn .ghost{color:var(--accent-ink)}.day.out .n,.day.out .hn{opacity:.62}.ckd::placeholder{opacity:1}.tab .c{opacity:1;color:inherit}</style>
+.bdlink,.badge:not(.warn):not(.bad),.ghost,.band.neutral,.cal-sum em,.fst button[aria-pressed="true"],.dwarn .ghost{color:var(--accent-ink)}.day.out .n,.day.out .hn{opacity:.62}.ckd::placeholder{opacity:1}.tab .c{opacity:1;color:inherit}</style>
 <style>.prg{flex:none;margin:-8px 0 0;font-size:13.5px;color:var(--muted)}.prg b{font-weight:600;margin-right:8px;color:var(--ink)}</style>
 <style>.cal-nav .big-btn{display:inline-flex;align-items:center;gap:4px;padding:0 9px;margin-left:4px;background:var(--accent-soft);color:var(--accent-ink,var(--accent))}.cal-nav .big-btn svg{margin:0}
 .scrim.big{z-index:18;align-items:center;padding:20px}.scrim.big .sheet{max-width:1560px;width:100%;height:100%;max-height:100%;border-radius:24px}

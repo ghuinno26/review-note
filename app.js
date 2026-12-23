@@ -1247,14 +1247,14 @@ function enter(code){
   ui.room=code;bkTried=false;memosLoaded=false;ui.open=null;ui.leaveAsk=false;
   if(location.hash)history.replaceState(null,"",location.pathname+location.search);
   $("gate").hidden=true;$("main").hidden=false;$("note").hidden=false;$("topBtns").hidden=false;$("leaveBtn").textContent="이 기기에서 나가기";
-  document.querySelectorAll(".top .ib,#sync,#boardLink,#topQw").forEach(e=>{e.hidden=false});
+  document.querySelectorAll(".top .ib,#sync,.bdlink,#topQw").forEach(e=>{e.hidden=false});
   renderName();connect();renderAll();tabIntoView();moveOld();
 }
 function showGate(){
   ui.big=false;renderBig();
   unsub.forEach(f=>f());unsub=[];ui.room="";S.docs=[];S.events=[];S.log=[];ui.people=false;ui.feed=false;ui.search=false;ui.talk=false;ui.menu=false;ui.stats=false;ui.trash=false;trashList=bkInfo=null;S.talk=[];ui.q="";panelMode="";$("pscrim").hidden=true;renderBell();
   $("topBtns").hidden=true;$("gate").hidden=false;$("main").hidden=true;$("note").hidden=true;$("nameBar").hidden=true;$("failBar").hidden=true;
-  document.querySelectorAll(".top .ib,#sync,#boardLink,#topQw").forEach(e=>{e.hidden=true});S.memos=[];memosLoaded=false;closeTopRes(true);
+  document.querySelectorAll(".top .ib,#sync,.bdlink,#topQw").forEach(e=>{e.hidden=true});S.memos=[];memosLoaded=false;closeTopRes(true);
   $("dock").hidden=true;document.body.classList.remove("docked");
   passCode="";$("passInput").value="";$("passInput").type="password";$("passShow").checked=false;gateState(false,"",false);
   $("gateOld").hidden=!OLD.filter(c=>!csv(KEY+"-moved").includes(c)).length;
