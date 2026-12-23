@@ -270,18 +270,8 @@ function renderDay(){
     h+='<li><button type="button" class="link" data-act="toggledone" aria-expanded="'+ui.doneEv+'">완료한 일정 '+done.length+"건 "+(ui.doneEv?"숨기기":"보기")+"</button></li>";
     if(ui.doneEv)done.forEach(e=>{h+='<li class="ev done"><button type="button" class="chk on" data-act="evundo" data-id="'+e.id+'" aria-label="'+esc(e.title)+' 다시 진행 중으로">'+CHECK+'</button><span class="txt">'+esc(e.title)+"</span></li>"});
   }
-  $("dayList").innerHTML=h;renderSoon();renderBig();
+  $("dayList").innerHTML=h;renderBig();
 }
-/* 고른 날 다음부터 2주 안의 일정과 달력에 넣은 서류를 가까운 순서로 */
-function renderSoon(){
-  const end=ymd(new Date(parse(TODAY).getTime()+14*864e5)),from=TODAY,l=S.events.filter(e=>!e.done&&e.date>from&&e.date<=end&&e.date!==ui.sel).map(e=>({d:e.date,t:e.title,by:e.by,c:"evm"}))
-    .concat(S.docs.filter(d=>!d.done&&d.cal&&calDate(d)>from&&calDate(d)<=end&&calDate(d)!==ui.sel).map(d=>({d:calDate(d),t:d.title,by:d.by,c:d.type}))).sort((x,y)=>x.d.localeCompare(y.d));
-  let b=$("soon");if(!b){b=document.createElement("div");b.id="soon";b.className="soon";$("cal").append(b)}
-  b.hidden=!l.length;if(!l.length)return;let last="";
-  b.innerHTML="<h3>다가올 일정 <b>"+l.length+"</b></h3><ul>"+l.slice(0,6).map(x=>{const f=x.d!==last;last=x.d;const w=DOW[parse(x.d).getDay()],n=Math.round((parse(x.d)-parse(TODAY))/864e5);
-    return '<li><button type="button" data-act="goto" data-d="'+x.d+'"><span class="sd">'+(f?shortDate(x.d)+" "+w+"<small>"+(n===1?"내일":n+"일 뒤")+"</small>":"")+'</span><i class="sq '+x.c+'"></i><span class="t">'+esc(x.t)+"</span></button></li>"}).join("")+"</ul>"+(l.length>6?'<p class="hint">외 '+(l.length-6)+"건</p>":"");
-}
-
 /* ---------- 달력 크게 보기: 한 달을 화면 가득 펼쳐 이름까지 보여 준다. 고른 날과 달은 작은 달력과 같이 움직인다 ---------- */
 function openBig(){ui.big=true;ui.month=ui.sel.slice(0,7);renderCal();renderDay();const n=$("bGrid").querySelector(".bc.sel .bn");if(n)n.focus()}
 function closeBig(){ui.big=false;renderBig();renderCal();const n=document.querySelector('[data-act="bigopen"]');if(n&&n.offsetParent)n.focus()}
