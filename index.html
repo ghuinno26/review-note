@@ -712,9 +712,10 @@ mark{background:var(--s-again);color:var(--s-again-ink);border-radius:3px;paddin
 <div class="scrim" id="scrim" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetType" id="sheet"></div>
 </div>
+<dialog id="ask" aria-labelledby="askT"></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script type="module" src="app.js?v=57"></script>
+<script type="module" src="app.js?v=58"></script>
 <style>.ti .tp{display:block;font-weight:500;font-size:13px;line-height:1.4;color:color-mix(in srgb,var(--ink) 74%,var(--muted));margin-bottom:1px}.ti .tn{display:block}.ti .tm{display:none;font-weight:400;font-size:13px;color:var(--muted);margin-left:9px}@container docs (min-width:900px){.sp .ti .tm{display:inline}.sp .meta{display:none!important}.sp .r1 .ti{align-self:center}}
 @container docs (max-width:899px){.row-main{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;align-items:end}.r1{display:contents}.r1 .ti,.row-main .meta{grid-column:1/-1}.r1 .st{grid-column:2;grid-row:3/6;align-self:end}.row-main>.due,.row-main>.pgs{grid-column:1;justify-self:start}}</style>
 <style>@media (min-width:1100px){.wide .two{grid-template-areas:"a a" "b c"}.wide .ta{flex-direction:row;align-items:flex-end;gap:12px}
@@ -767,5 +768,20 @@ mark{background:var(--s-again);color:var(--s-again-ink);border-radius:3px;paddin
 .dock-in{max-height:calc(100vh - 60px);max-height:calc(100dvh - 60px);overflow-y:auto}
 @media (max-width:939px){.dock .opts{flex-wrap:wrap;overflow:visible;gap:7px}.dock-row{align-items:flex-start}.dock-lab{padding-top:13px}}
 @media (max-width:619px){.dock-in{padding:8px 14px 12px;gap:4px}.dock-top{position:sticky;top:-8px;z-index:1;background:var(--paper);padding:6px 0}.dock-lab{width:50px;font-size:12.5px}.dock .fo{height:38px;padding:0 11px;font-size:13.5px}#palOpts,#mycolOpts{display:grid;flex:1;gap:5px}#palOpts{grid-template-columns:repeat(6,minmax(0,1fr))}#mycolOpts{grid-template-columns:repeat(5,minmax(0,1fr))}.dock .sw{flex-direction:column;justify-content:center;gap:3px;height:54px;padding:0;border-radius:12px;font-size:12px}.dock .sw i{width:22px;height:22px}}</style>
+<style>/* 덜 끝난 서류를 완료할 때 물어보는 창 */
+#ask{width:min(420px,calc(100vw - 32px));border:0;border-radius:22px;padding:22px 22px 18px;background:var(--paper);color:var(--ink);box-shadow:0 18px 50px rgba(20,26,46,.32)}#ask::backdrop{background:rgba(20,26,46,.42)}#ask h3{margin:0 0 4px;font-size:19px;font-weight:700}#ask p{margin:0 0 12px;color:var(--muted);font-size:14px;overflow-wrap:anywhere}#ask ul{list-style:none;margin:0 0 18px;padding:0;display:grid;gap:8px}#ask li{padding:10px 12px;border-radius:12px;background:var(--bg)}#ask li b{display:block;font-weight:700;font-size:15px}#ask li span{font-size:13px;color:var(--muted)}.ask-b{display:flex;justify-content:flex-end;gap:8px}.ask-b button{height:42px;padding:0 16px}
+/* 목록: 확인자 칸, 반송한 지 며칠, 내가 확인 안 한 것 */
+.c-cf,.hc{display:none}.rd{font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}.rd.long{color:var(--s-return-ink)}
+@container docs (min-width:900px){.rd{grid-area:st;align-self:center;justify-self:end;margin-top:27px}.row-main:has(.rd) .st{margin-bottom:19px}
+.rows.cf .hc{display:block}.rows.cf .c-cf{display:flex;flex-wrap:wrap;gap:3px;grid-area:cf}.c-cf .who{margin:0;font-size:11.5px;padding:1px 5px}
+.rows.cf .rows-head .hg,.rows.cf .row-main{grid-template-columns:minmax(0,1fr) 54px 124px 132px 96px 92px 74px}.rows.cf .row-main{grid-template-areas:"ti date due prog who cf st" "mt date due prog who cf st"}
+.rows.cf.nodue .rows-head .hg,.rows.cf.nodue .row-main{grid-template-columns:minmax(0,1fr) 54px 132px 96px 92px 74px}.rows.cf.nodue .row-main{grid-template-areas:"ti date prog who cf st" "mt date prog who cf st"}}
+@container docs (min-width:1200px){.rows.cf .rows-head .hg,.rows.cf .row-main{grid-template-columns:minmax(0,1fr) 62px 136px 150px 112px 96px 76px}.rows.cf.nodue .rows-head .hg,.rows.cf.nodue .row-main{grid-template-columns:minmax(0,1fr) 62px 150px 112px 96px 76px}}
+@container docs (max-width:899px){.rd{grid-column:2;grid-row:3/6;align-self:end;justify-self:end;margin-bottom:28px}}
+.fme{height:38px;padding:0 13px;border-radius:10px;border:1px solid var(--line);font-size:13px;font-weight:600;color:var(--muted);white-space:nowrap}.fme:hover{border-color:var(--accent)}.fme b{font-weight:600;font-variant-numeric:tabular-nums}.fme[aria-pressed="true"]{border-color:transparent;background:var(--accent);color:var(--on-accent,#fff)}
+/* 제출 서류: 남은 것만 보기 */
+.ckl{flex:none;height:32px;padding:0 11px;border-radius:9px;border:1px solid var(--line);font-size:13px;font-weight:600;color:var(--muted);white-space:nowrap}.ckl:hover{border-color:var(--accent)}.ckl b{font-weight:600}.ckl[aria-pressed="true"]{border-color:transparent;background:var(--accent);color:var(--on-accent,#fff)}.ck-h .ckbar{flex:0 1 75px;min-width:20px}.ckhid{margin:0;padding:10px 12px;border-top:1px solid var(--line)}
+/* 휴대폰: 저장 단추를 화면 아래에 고정 */
+@media (max-width:619px){#sheet .acts{position:fixed;left:0;right:0;bottom:0;z-index:3;background:var(--paper);border-top:1px solid var(--line);padding:9px 16px calc(9px + env(safe-area-inset-bottom));box-shadow:0 -6px 18px rgba(30,40,80,.08)}#sheet .sheet-body{padding-bottom:calc(84px + env(safe-area-inset-bottom));scroll-padding-bottom:84px}.toast{width:max-content;max-width:calc(100vw - 32px)}html:has(#scrim:not([hidden])) .toast{bottom:calc(76px + env(safe-area-inset-bottom))}}</style>
 </body>
 </html>
