@@ -427,14 +427,16 @@ function ckSplit(o){
 /* 도서(검사)구입비에 나중에 더한 필수 서류: 이미 만든 서류에도 비교견적서 아래에 보여 준다 */
 const CKBOOK="도서(검사)구입비",CKRCV="수령대장";
 function ckNeed(o){
-  if(o.ckCat!==CKBOOK)return;const c=o.ck,ks=Object.keys(c).filter(k=>c[k]&&c[k].n&&!c[k].del);if(ks.some(k=>k!=="rcv"&&c[k].n===CKRCV))return;
-  const q=ks.filter(k=>/견적서$/.test(c[k].n)).map(k=>c[k].o||0);
-  o.ck=Object.assign({},c,{rcv:Object.assign({},c.rcv,{n:CKRCV,o:(q.length?Math.max(...q):5)+.2})});
+  if(o.ckCat!==CKBOOK)return;const c=o.ck,ks=Object.keys(c).filter(k=>c[k]&&c[k].n&&!c[k].del),q=ks.filter(k=>/견적서$/.test(c[k].n)&&!c[k].own).map(k=>c[k].o||0),at=(q.length?Math.max(...q):5)+.2;
+  const mine=ks.filter(k=>k!=="rcv"&&c[k].n.trim()===CKRCV);     /* 직접 추가해 둔 줄이 있으면 새로 만들지 않고 자리만 옮겨 보여 준다 */
+  if(mine.length){if(c[mine[0]].own)o.ck=Object.assign({},c,{[mine[0]]:Object.assign({},c[mine[0]],{o:at})});return}
+  o.ck=Object.assign({},c,{rcv:Object.assign({},c.rcv,{n:CKRCV,o:at})});
 }
 const CKS={ok:"확인",re:"재검토",no:"해당 없음"};
 const ckOpen=new Set();
 function ckRows(d){const c=d.ck||{};return Object.keys(c).filter(k=>c[k]&&c[k].n&&!c[k].del).map(k=>Object.assign({},c[k],{id:k},c[k].x?{s:"no"}:{})).sort((x,y)=>(x.o||0)-(y.o||0))}
 function ckCount(d){const r=ckRows(d).filter(i=>i.s!=="no");return {ok:r.filter(i=>i.s==="ok").length,re:r.filter(i=>i.s==="re").length,all:r.length}}
+function ckStd(cat,n){return (CKT[cat]||[]).some(x=>x[0]===String(n).trim())}      /* 그 비목의 기본 목록에 있는 서류인가 */
 function ckHint(cat,n){const t=(CKT[cat]||[]).find(x=>x[0]===n);return t&&t[1]||""}
 function ckMeter(d){const c=ckCount(d);return '<span class="ckm"><span class="ckbar"><i style="width:'+(c.all?Math.round(c.ok/c.all*100):0)+'%"></i></span><span><b>'+c.ok+"</b>/"+c.all+"</span></span>"}
 function ckUnsent(d){return ckRows(d).filter(i=>i.s==="re"&&!d.items.some(t=>t.ck===i.id))}
@@ -448,7 +450,7 @@ function ckPut(d,id,p){                        /* 줄 하나의 일부만 저장
 function ckSetCat(d,cat){
   const old=ckRows(d),t0=old.find(x=>x.id==="top"),ck=ckTop(t0?{top:Object.assign({},t0.s?{s:t0.s}:{},t0.m?{m:t0.m}:{},D3.concat([["d"]]).reduce((q,k)=>{if(t0[k[0]])q[k[0]]=t0[k[0]];return q},{}))}:{});
   CKT[cat].forEach((t,i)=>{const o=old.find(x=>x.n===t[0]),r={n:t[0],o:i};if(o){if(o.s)r.s=o.s;if(o.m)r.m=o.m;D3.concat([["d"]]).forEach(k=>{if(o[k[0]])r[k[0]]=o[k[0]]})}ck["r"+i]=r});
-  old.filter(x=>x.own).forEach((x,i)=>{const r=Object.assign({},x,{o:100+i});delete r.id;delete r.x;ck[x.id]=r;if(x.n===CKTOP)delete ck.top});
+  old.filter(x=>x.own&&!ckStd(cat,x.n)).forEach((x,i)=>{const r=Object.assign({},x,{o:100+i});delete r.id;delete r.x;ck[x.id]=r;if(x.n===CKTOP)delete ck.top});
   /* 검토 사항에 넣어 둔 줄의 연결도 새 줄로 옮긴다 */
   const items=d.items.map(t=>{const o=t.ck&&old.find(x=>x.id===t.ck);if(!o)return t;const k=Object.keys(ck).find(k=>ck[k].n===o.n),n=Object.assign({},t);n.ck=k||null;return n});
   d.sp="";d.ck=ck;d.ckCat=cat;patch("docs",d.id,Object.assign({ck:ck,ckCat:cat},putArr(d,"items",items)));
@@ -491,7 +493,7 @@ function ckHtml(d){
   let h='<div class="ck"><div class="ck-h"><h4>제출 서류</h4><span class="cat">'+esc(d.ckCat)+'</span><button type="button" class="link" data-act="ckchg" aria-expanded="'+!!ui.ckChg+'">비목 바꾸기</button><button type="button" class="ghost cka" data-act="ckadd">+ 서류 추가</button>'+ckMeter(d)+"</div>"+(ui.ckChg?ckCats(d.ckCat):"")+"<ul>";
   const mk=dateMarks(d),inp=(r,k,lab,ph)=>'<input type="text" class="ckd'+(mk[r.id+":"+k]?" "+mk[r.id+":"+k]:"")+'" data-ckd="'+esc(r.id)+'" data-dk="'+k+'" value="'+esc(r[k]||"")+'" maxlength="30" placeholder="'+(ph||"날짜")+'" autocomplete="off" title="'+esc(r[k]||"서류에 적힌 "+lab+" 적기")+'" aria-label="'+esc(r.n)+" "+lab+'">';
   ckRows(d).forEach(r=>{const t=ckHint(d.ckCat,r.n),id=esc(r.id);
-    h+='<li data-key="ck-'+id+'" class="'+(r.s||"")+'"><div class="ck-r'+(has3(r)?" r3":"")+'"><span class="nm">'+esc(r.n)+(r.own?' <em class="own">추가</em>':"")+(t?"<small>"+esc(t)+"</small>":"")+'</span>'+(has3(r)?'<span class="ckd3">'+D3.map(k=>'<label data-key="'+id+"-"+k[0]+'">'+inp(r,k[0],k[1]+"일",k[1])+'<span aria-hidden="true">'+k[1]+"</span></label>").join("")+"</span>":inp(r,"d","날짜"))+'<span class="s3" role="group" aria-label="'+esc(r.n)+' 상태">'+
+    h+='<li data-key="ck-'+id+'" class="'+(r.s||"")+'"><div class="ck-r'+(has3(r)?" r3":"")+'"><span class="nm">'+esc(r.n)+(r.own&&!ckStd(d.ckCat,r.n)?' <em class="own">추가</em>':"")+(t?"<small>"+esc(t)+"</small>":"")+'</span>'+(has3(r)?'<span class="ckd3">'+D3.map(k=>'<label data-key="'+id+"-"+k[0]+'">'+inp(r,k[0],k[1]+"일",k[1])+'<span aria-hidden="true">'+k[1]+"</span></label>").join("")+"</span>":inp(r,"d","날짜"))+'<span class="s3" role="group" aria-label="'+esc(r.n)+' 상태">'+
       ["ok","re"].map(k=>'<button type="button" class="'+k+'" data-act="cks" data-id="'+id+'" data-k="'+k+'" aria-pressed="'+(r.s===k)+'">'+CKS[k]+"</button>").join("")+
       '</span><button type="button" class="mb'+(r.m?" has":"")+'" data-act="ckm" data-id="'+id+'" title="메모" aria-label="'+esc(r.n)+' 메모">'+MEMOIC+'</button><button type="button" class="x" data-act="ckx" data-id="'+id+'" aria-pressed="'+(r.s==="no")+'" title="'+(r.s==="no"?"다시 살리기":"해당 없음 (취소선 긋기)")+'" aria-label="'+esc(r.n)+(r.s==="no"?" 다시 살리기":" 취소선 긋기")+'">'+(r.s==="no"?BACKIC:XICON)+"</button></div>"+
       (ckOpen.has(r.id)||(r.s==="re"&&!r.m)?'<div class="ckmw"><input type="text" class="ckmemo" data-ck="'+id+'" value="'+esc(r.m||"")+'" maxlength="200" placeholder="무엇을 다시 봐야 하는지 적기" aria-label="'+esc(r.n)+' 메모"><button type="button" class="btn" data-act="ckmok" data-id="'+id+'">등록</button></div>':
