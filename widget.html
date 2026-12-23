@@ -12,10 +12,10 @@
 <style>
 /* 설계: 색 서류철. 종류별 색 서류철 안에 흰 서류가 겹쳐 꽂혀 있고, 메모는 노란 붙임쪽지. 휴대폰 달력은 한 주만 보이고 펼치면 한 달. 색 테마(--b,--a,--p-*,--k-*)와 글꼴(data-font)은 꾸미기에서 바꾼다. */
 :root{
-  --b:#F3F5FB; --a:#4D6CE1; --p-plan:#CFE0FF; --k-plan:#2B4FB3; --p-exp:#FFD9C7; --k-exp:#9D4721; --p-bud:#C7EEDB; --k-bud:#1B6E4A; --p-etc:#E1D7FF; --k-etc:#5A3FB0; --p-etc2:#FBD9E8; --k-etc2:#A33A6B;
+  --b:#F3F5FB; --a:#4D6CE1; --p-plan:#CFE0FF; --k-plan:#2B4FB3; --p-exp:#FFD9C7; --k-exp:#9D4721; --p-bud:#C7EEDB; --k-bud:#1B6E4A; --p-etc:#E1D7FF; --k-etc:#5A3FB0; --p-etc2:#FBD9E8; --k-etc2:#A33A6B; --p-chg:#C2EBF1; --k-chg:#12667A;
   --bg:var(--b); --paper:#FFFFFF; --ink:#222A3F; --muted:#6B7488; --line:#E4E8F1; --accent:var(--a); --on-accent:#FFFFFF; --ok:#26865C; --on-ok:#FFFFFF;
   --accent-soft:color-mix(in srgb,var(--accent) 12%,var(--paper));
-  --t-plan:var(--p-plan); --t-plan-ink:var(--k-plan); --t-exp:var(--p-exp); --t-exp-ink:var(--k-exp); --t-bud:var(--p-bud); --t-bud-ink:var(--k-bud); --t-etc:var(--p-etc); --t-etc-ink:var(--k-etc); --t-etc2:var(--p-etc2); --t-etc2-ink:var(--k-etc2);
+  --t-plan:var(--p-plan); --t-plan-ink:var(--k-plan); --t-exp:var(--p-exp); --t-exp-ink:var(--k-exp); --t-bud:var(--p-bud); --t-bud-ink:var(--k-bud); --t-etc:var(--p-etc); --t-etc-ink:var(--k-etc); --t-etc2:var(--p-etc2); --t-etc2-ink:var(--k-etc2); --t-chg:var(--p-chg); --t-chg-ink:var(--k-chg);
   --s-review:#E6EEFF; --s-review-ink:#2E57C7; --s-return:#FFE3E5; --s-return-ink:#C22F3B; --s-again:#FFF0CC; --s-again-ink:#8A5700;
   --stick:#FFF6C8; --stick-ink:#6B5300; --sun:#D2485A; --sat:#3F6BD8; --shadow:0 1px 2px rgba(48,66,130,.06),0 8px 24px rgba(48,66,130,.07);
   --dw:400; --fb:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;
@@ -23,12 +23,12 @@
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;
   --bg:color-mix(in srgb,var(--a) 6%,#141722); --paper:#1D2232; --ink:#E9ECF5; --muted:#9AA3B8; --line:#2D3450; --accent:color-mix(in srgb,var(--a) 48%,#fff); --on-accent:#141722; --ok:#5FD3A2; --on-ok:#10231B;
-  --t-plan:color-mix(in srgb,var(--k-plan) 44%,#141722); --t-plan-ink:var(--p-plan); --t-exp:color-mix(in srgb,var(--k-exp) 44%,#141722); --t-exp-ink:var(--p-exp); --t-bud:color-mix(in srgb,var(--k-bud) 44%,#141722); --t-bud-ink:var(--p-bud); --t-etc:color-mix(in srgb,var(--k-etc) 44%,#141722); --t-etc-ink:var(--p-etc); --t-etc2:color-mix(in srgb,var(--k-etc2) 44%,#141722); --t-etc2-ink:var(--p-etc2);
+  --t-plan:color-mix(in srgb,var(--k-plan) 44%,#141722); --t-plan-ink:var(--p-plan); --t-exp:color-mix(in srgb,var(--k-exp) 44%,#141722); --t-exp-ink:var(--p-exp); --t-bud:color-mix(in srgb,var(--k-bud) 44%,#141722); --t-bud-ink:var(--p-bud); --t-etc:color-mix(in srgb,var(--k-etc) 44%,#141722); --t-etc-ink:var(--p-etc); --t-etc2:color-mix(in srgb,var(--k-etc2) 44%,#141722); --t-etc2-ink:var(--p-etc2); --t-chg:color-mix(in srgb,var(--k-chg) 44%,#141722); --t-chg-ink:var(--p-chg);
   --s-review:#26386B; --s-review-ink:#C2D2FF; --s-return:#5A2530; --s-return-ink:#FFC4C9; --s-again:#54421A; --s-again-ink:#FFE2A1;
   --stick:#3F3820; --stick-ink:#F3E3A6; --sun:#FF8E9B; --sat:#8FB0FF; --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.28);}}
 :root[data-theme="dark"]{color-scheme:dark;
   --bg:color-mix(in srgb,var(--a) 6%,#141722); --paper:#1D2232; --ink:#E9ECF5; --muted:#9AA3B8; --line:#2D3450; --accent:color-mix(in srgb,var(--a) 48%,#fff); --on-accent:#141722; --ok:#5FD3A2; --on-ok:#10231B;
-  --t-plan:color-mix(in srgb,var(--k-plan) 44%,#141722); --t-plan-ink:var(--p-plan); --t-exp:color-mix(in srgb,var(--k-exp) 44%,#141722); --t-exp-ink:var(--p-exp); --t-bud:color-mix(in srgb,var(--k-bud) 44%,#141722); --t-bud-ink:var(--p-bud); --t-etc:color-mix(in srgb,var(--k-etc) 44%,#141722); --t-etc-ink:var(--p-etc); --t-etc2:color-mix(in srgb,var(--k-etc2) 44%,#141722); --t-etc2-ink:var(--p-etc2);
+  --t-plan:color-mix(in srgb,var(--k-plan) 44%,#141722); --t-plan-ink:var(--p-plan); --t-exp:color-mix(in srgb,var(--k-exp) 44%,#141722); --t-exp-ink:var(--p-exp); --t-bud:color-mix(in srgb,var(--k-bud) 44%,#141722); --t-bud-ink:var(--p-bud); --t-etc:color-mix(in srgb,var(--k-etc) 44%,#141722); --t-etc-ink:var(--p-etc); --t-etc2:color-mix(in srgb,var(--k-etc2) 44%,#141722); --t-etc2-ink:var(--p-etc2); --t-chg:color-mix(in srgb,var(--k-chg) 44%,#141722); --t-chg-ink:var(--p-chg);
   --s-review:#26386B; --s-review-ink:#C2D2FF; --s-return:#5A2530; --s-return-ink:#FFC4C9; --s-again:#54421A; --s-again-ink:#FFE2A1;
   --stick:#3F3820; --stick-ink:#F3E3A6; --sun:#FF8E9B; --sat:#8FB0FF; --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.28);}
 :root[data-font="pretendard"]{--display:var(--fb);--dw:700}
@@ -91,7 +91,7 @@ html.app .hd button,html.app .hd a{-webkit-app-region:no-drag}
 .chk:hover,.chk:focus-visible{border-color:var(--ok);color:var(--ok)}
 .open{flex:1;min-width:0;display:flex;align-items:center;gap:9px;text-align:left}
 .bar{flex:none;width:5px;align-self:stretch;min-height:28px;border-radius:3px;background:var(--t-etc-ink)}
-.t-plan .bar{background:var(--t-plan-ink)}.t-exp .bar{background:var(--t-exp-ink)}.t-bud .bar{background:var(--t-bud-ink)}.t-etc .bar{background:var(--t-etc-ink)}.t-etc2 .bar{background:var(--t-etc2-ink)}
+.t-plan .bar{background:var(--t-plan-ink)}.t-exp .bar{background:var(--t-exp-ink)}.t-bud .bar{background:var(--t-bud-ink)}.t-etc .bar{background:var(--t-etc-ink)}.t-etc2 .bar{background:var(--t-etc2-ink)}.t-chg .bar{background:var(--t-chg-ink)}
 .open:hover .t{text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
 .who{flex:none;font-size:11.5px;line-height:1;padding:4px 7px;border-radius:6px;background:var(--accent-soft);color:var(--accent);white-space:nowrap}
 .tabs{display:flex;gap:4px;margin:0 10px 8px;padding:3px;border-radius:11px;background:color-mix(in srgb,var(--muted) 13%,var(--bg))}
@@ -130,9 +130,9 @@ html.app .hd button,html.app .hd a{-webkit-app-region:no-drag}
 </style>
 <script>
 (function(){
-var P={"sky":{"n":"하늘","b":"#F3F5FB","a":"#4D6CE1","p":["#CFE0FF","#FFD9C7","#C7EEDB","#E1D7FF","#FBD9E8"],"k":["#2B4FB3","#9D4721","#1B6E4A","#5A3FB0","#A33A6B"]},"peach":{"n":"복숭아","b":"#FCF5F3","a":"#C54A64","p":["#FFDCCB","#FFE9B8","#D9EFC9","#F9D3DE","#D9E6FA"],"k":["#A24528","#8A5A00","#3E7226","#A53658","#2F5A9A"]},"mint":{"n":"민트","b":"#F1F7F5","a":"#1A8369","p":["#C9EFE3","#FCE3B5","#CDE6F7","#E3DCF5","#F7D9E3"],"k":["#17705A","#895A0A","#1F5F8F","#5B45A0","#A23A62"]},"lav":{"n":"라벤더","b":"#F6F4FB","a":"#7B5BE0","p":["#E2D9FF","#FFD7E4","#CFE5FF","#D8F0E0","#FFE9BF"],"k":["#553BB0","#A83763","#2A569F","#237048","#8A5A00"]},"butter":{"n":"버터","b":"#FBF8EE","a":"#A96500","p":["#FFEDB3","#FFD9C2","#DDEFC4","#CFE6F5","#E6DCF7"],"k":["#7D5A00","#9B4821","#4A7020","#1F5E86","#5B45A0"]},"mono":{"n":"모노","b":"#F5F5F4","a":"#2F3441","p":["#E4E6EA","#EDE7DD","#DFE8E3","#E7E2EC","#E9E4DF"],"k":["#3A4050","#5F5140","#3C5548","#51475E","#57504A"]}};
+var P={"sky":{"n":"하늘","b":"#F3F5FB","a":"#4D6CE1","p":["#CFE0FF","#FFD9C7","#C7EEDB","#E1D7FF","#FBD9E8","#C2EBF1"],"k":["#2B4FB3","#9D4721","#1B6E4A","#5A3FB0","#A33A6B","#12667A"]},"peach":{"n":"복숭아","b":"#FCF5F3","a":"#C54A64","p":["#FFDCCB","#FFE9B8","#D9EFC9","#F9D3DE","#D9E6FA","#E8DDF8"],"k":["#A24528","#8A5A00","#3E7226","#A53658","#2F5A9A","#5E45A3"]},"mint":{"n":"민트","b":"#F1F7F5","a":"#1A8369","p":["#C9EFE3","#FCE3B5","#CDE6F7","#E3DCF5","#F7D9E3","#FFDCCB"],"k":["#17705A","#895A0A","#1F5F8F","#5B45A0","#A23A62","#9A4724"]},"lav":{"n":"라벤더","b":"#F6F4FB","a":"#7B5BE0","p":["#E2D9FF","#FFD7E4","#CFE5FF","#D8F0E0","#FFE9BF","#FFDCCB"],"k":["#553BB0","#A83763","#2A569F","#237048","#8A5A00","#9A4724"]},"butter":{"n":"버터","b":"#FBF8EE","a":"#A96500","p":["#FFEDB3","#FFD9C2","#DDEFC4","#CFE6F5","#E6DCF7","#F9D5E0"],"k":["#7D5A00","#9B4821","#4A7020","#1F5E86","#5B45A0","#A3375C"]},"mono":{"n":"모노","b":"#F5F5F4","a":"#2F3441","p":["#E4E6EA","#EDE7DD","#DFE8E3","#E7E2EC","#E9E4DF","#DFE5EA"],"k":["#3A4050","#5F5140","#3C5548","#51475E","#57504A","#36495A"]}};
 var F={pair:{n:"기본 조합"},pretendard:{n:"프리텐다드"},gowun:{n:"고운돋움"},jua:{n:"주아",u:"family=Jua"},batang:{n:"고운바탕",u:"family=Gowun+Batang:wght@400;700"},plex:{n:"IBM 플렉스",u:"family=IBM+Plex+Sans+KR:wght@400;500;600;700"}};
-var T=["plan","exp","bud","etc","etc2"],root=document.documentElement,loaded={};
+var T=["plan","exp","bud","etc","etc2","chg"],root=document.documentElement,loaded={};
 function apply(l){
   var p=P[l.pal]||P.sky,s=root.style;
   s.setProperty("--b",p.b);s.setProperty("--a",p.a);
@@ -183,6 +183,6 @@ window.__look={P:P,F:F,cur:look,apply:apply};
   </form>
   <div class="toast" id="toast" role="status" hidden></div>
 </div>
-<script type="module" src="widget.js?v=9"></script>
+<script type="module" src="widget.js?v=10"></script>
 </body>
 </html>

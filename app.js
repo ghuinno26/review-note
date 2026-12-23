@@ -12,7 +12,7 @@ const CFG = {
 };
 
 const KEY = "reviewnote";
-const TYPES = [{k:"plan",name:"추진계획"},{k:"exp",name:"지출결의서"},{k:"bud",name:"예산청구서"},{k:"etc",name:"기타(혁신)"},{k:"etc2",name:"기타(그 외)"}];
+const TYPES = [{k:"plan",name:"추진계획"},{k:"chg",name:"계획서(붙임)변경"},{k:"exp",name:"지출결의서"},{k:"bud",name:"예산청구서"},{k:"etc",name:"기타(혁신)"},{k:"etc2",name:"기타(그 외)"}];
 const STATUS = {review:"검토중","return":"반송"};   /* 예전의 "재접수" 상태는 검토중으로 보여 준다 */
 const SECS = [{k:"first",name:"검토 사항"}];   /* 예전 "재접수 확인" 칸에 적은 항목도 여기에 함께 보여 준다 */
 const DOW = ["일","월","화","수","목","금","토"];
@@ -28,7 +28,7 @@ document.documentElement.dataset.pen=penOf();
 /* 건명은 '프로그램_무엇' 꼴이 많다. 앞은 작게, 구분되는 뒤쪽은 굵게 보여 준다. 끝이 날짜뿐이면 그 앞 조각까지 묶는다 */
 function splitTitle(t){const s=String(t||"").split("_");if(s.length<2)return ["",t];let i=s.length-1;while(i>1&&!/[가-힣A-Za-z]{2}/.test(s[i]))i--;const a=s.slice(0,i).join("_").trim(),b=s.slice(i).join("_").trim();return a.length>5&&/[가-힣A-Za-z]{2}/.test(b)?[a,b]:["",t]}
 function titleHtml(d,m,ts){const s=splitTitle(d.title),t=x=>ts&&ts.length?hl(x,ts):esc(x);return (s[0]?'<span class="tp">'+t(s[0])+"</span>":"")+'<span class="tn">'+pen(d.pin,s[1]?t(s[1]):"제목 없는 서류")+(s[0]&&m?'<small class="tm">'+esc(m)+"</small>":"")+"</span>"}
-const SIMPLE={plan:1,exp:1};   /* 추진계획·지출결의서: 부서·처리일자·달력 표시만 한 줄로 */
+const SIMPLE={plan:1,chg:1,exp:1};   /* 추진계획·계획서(붙임)변경·지출결의서: 부서·처리일자·달력 표시만 한 줄로 */
 const XICON = '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m3 3 8 8M11 3l-8 8"/></svg>';
 
 function pad(n){return n<10?"0"+n:""+n}
