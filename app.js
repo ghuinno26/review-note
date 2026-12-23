@@ -120,7 +120,7 @@ function putArr(d,key,next){
 }
 function shape(c,id,d){
   const base=c==="docs"
-    ?{type:"etc",title:"",status:"review",dept:"",program:"",date:"",reason:"",due:"",dueT:"",done:false,cal:false,memo:"",amt0:"",amt1:"",amt2:"",items:[],notes:[],ck:{},ckCat:"",by:"",eby:"",eat:0,ts:0}
+    ?{type:"etc",title:"",status:"review",dept:"",program:"",date:"",reason:"",due:"",dueT:"",done:false,cal:false,memo:"",items:[],notes:[],ck:{},ckCat:"",by:"",eby:"",eat:0,ts:0}
     :{date:"",title:"",done:false,by:"",ts:0};
   const o=Object.assign(base,d,{id:id});
   if(c==="docs"){if(!Array.isArray(o.items))o.items=[];if(!Array.isArray(o.notes))o.notes=[];if(!STATUS[o.status])o.status="review";if(!TYPES.some(t=>t.k===o.type))o.type="etc";o.cal=o.cal===true;o.dept=deptFix(o.dept);if(!o.ck||typeof o.ck!=="object")o.ck={};if(!CKT[o.ckCat])o.ckCat="";if(o.ckCat)o.ck=ckTop(o.ck)}
@@ -460,12 +460,11 @@ function ckHtml(d){
   if(!d.ckCat)return d.done?"":ckPick(d);
   const n=ckUnsent(d).length,left=ckRows(d).filter(r=>!r.s).length;
   let h='<div class="ck"><div class="ck-h"><h4>제출 서류</h4><span class="cat">'+esc(d.ckCat)+'</span><button type="button" class="link" data-act="ckchg" aria-expanded="'+!!ui.ckChg+'">비목 바꾸기</button><button type="button" class="ghost cka" data-act="ckadd">+ 서류 추가</button>'+ckMeter(d)+"</div>"+(ui.ckChg?ckCats(d.ckCat):"")+"<ul>";
-  const mk=dateMarks(d),inp=(r,k,lab)=>'<input type="text" class="ckd'+(mk[r.id+":"+k]?" "+mk[r.id+":"+k]:"")+'" data-ckd="'+esc(r.id)+'" data-dk="'+k+'" value="'+esc(r[k]||"")+'" maxlength="30" placeholder="날짜" autocomplete="off" title="'+esc(r[k]||"서류에 적힌 "+lab+" 적기")+'" aria-label="'+esc(r.n)+" "+lab+'">';
+  const mk=dateMarks(d),inp=(r,k,lab,ph)=>'<input type="text" class="ckd'+(mk[r.id+":"+k]?" "+mk[r.id+":"+k]:"")+'" data-ckd="'+esc(r.id)+'" data-dk="'+k+'" value="'+esc(r[k]||"")+'" maxlength="30" placeholder="'+(ph||"날짜")+'" autocomplete="off" title="'+esc(r[k]||"서류에 적힌 "+lab+" 적기")+'" aria-label="'+esc(r.n)+" "+lab+'">';
   ckRows(d).forEach(r=>{const t=ckHint(d.ckCat,r.n),id=esc(r.id);
-    h+='<li data-key="ck-'+id+'" class="'+(r.s||"")+'"><div class="ck-r"><span class="nm">'+esc(r.n)+(r.own?' <em class="own">추가</em>':"")+(t?"<small>"+esc(t)+"</small>":"")+'</span>'+(has3(r)?"":inp(r,"d","날짜"))+'<span class="s3" role="group" aria-label="'+esc(r.n)+' 상태">'+
+    h+='<li data-key="ck-'+id+'" class="'+(r.s||"")+'"><div class="ck-r'+(has3(r)?r.d?" r3 r4":" r3":"")+'"><span class="nm">'+esc(r.n)+(r.own?' <em class="own">추가</em>':"")+(t?"<small>"+esc(t)+"</small>":"")+'</span>'+(has3(r)?'<span class="ckd3">'+D3.concat(r.d?[["d","작성"]]:[]).map(k=>'<label data-key="'+id+"-"+k[0]+'">'+inp(r,k[0],k[1]+"일",k[1])+'<span aria-hidden="true">'+k[1]+"</span></label>").join("")+"</span>":inp(r,"d","날짜"))+'<span class="s3" role="group" aria-label="'+esc(r.n)+' 상태">'+
       Object.keys(CKS).map(k=>'<button type="button" class="'+k+'" data-act="cks" data-id="'+id+'" data-k="'+k+'" aria-pressed="'+(r.s===k)+'">'+CKS[k]+"</button>").join("")+
       '</span><button type="button" class="mb'+(r.m?" has":"")+'" data-act="ckm" data-id="'+id+'" title="메모" aria-label="'+esc(r.n)+' 메모">'+MEMOIC+'</button><button type="button" class="x" data-act="ckx" data-id="'+id+'" aria-pressed="'+(r.s==="no")+'" title="'+(r.s==="no"?"다시 살리기":"취소선 긋기 (해당 없음)")+'" aria-label="'+esc(r.n)+(r.s==="no"?" 다시 살리기":" 취소선 긋기")+'">'+(r.s==="no"?BACKIC:XICON)+"</button></div>"+
-      (has3(r)?'<div class="ckd3">'+D3.concat(r.d?[["d","작성"]]:[]).map(k=>'<label data-key="'+id+"-"+k[0]+'"><span>'+k[1]+"</span>"+inp(r,k[0],k[1]+"일")+"</label>").join("")+"</div>":"")+
       (ckOpen.has(r.id)||(r.s==="re"&&!r.m)?'<div class="ckmw"><input type="text" class="ckmemo" data-ck="'+id+'" value="'+esc(r.m||"")+'" maxlength="200" placeholder="무엇을 다시 봐야 하는지 적기" aria-label="'+esc(r.n)+' 메모"><button type="button" class="btn" data-act="ckmok" data-id="'+id+'">등록</button></div>':
         r.m?'<button type="button" class="ckmt" data-act="ckm" data-id="'+id+'" title="눌러서 고치기"><span>'+esc(r.m)+'</span><small>고치기</small></button>':"")+(r.own&&r.s==="no"?'<button type="button" class="link ckdel" data-act="ckdel" data-id="'+id+'">직접 추가한 서류예요. 목록에서 완전히 지우기</button>':"")+"</li>"});
   return h+"</ul>"+(left?'<div class="ck-all"><button type="button" class="ghost" data-act="ckall">'+(left===ckRows(d).length?"서류 ":"남은 서류 ")+left+"개 모두 확인</button></div>":"")+'<form class="ck-f" id="ckForm" autocomplete="off"><input type="text" id="ckNew" maxlength="60" placeholder="더 필요한 증빙서류 이름 적기" aria-label="추가할 서류 이름"><button type="submit" class="ghost">추가</button>'+
@@ -515,12 +514,10 @@ function dateCheck(d){
   bud.forEach(b=>{if(rep)early(b,rep,"tip");del.forEach(x=>late(b,x,"tip"))});
   if(pay){const l=rows.filter(r=>!has3(r)&&!/^예산청구서/.test(r.n)).map(r=>get(r,"d")).concat([ins]).filter(x=>x&&later(x,pay));
     if(l.length){add("bad",l.map(w).join(", ")+josa(l[l.length-1].n,"이","가")+" "+w(pay)+"보다 늦어요",pay,...l);out[out.length-1].id="pay"}}
-  const n=k=>{const v=String(d[k]||"").replace(/[,\s원]/g,"");return /^\d+$/.test(v)?+v:null},bg=n("amt1"),fn=n("amt2");
-  if(bg!==null&&fn!==null&&fn>bg)out.push({lv:"bad",t:"최종 금액이 예산보다 "+won(fn-bg)+"원 많아요",k:["amt2:d"],id:"amt"});
   return out.sort((x,y)=>(x.lv==="tip")-(y.lv==="tip"));
 }
 /* 안 맞는 날짜를 검토 사항에 넣기. 넣은 줄은 dk로 이어 두어, 날짜를 고쳤는데도 안 맞으면 같은 줄의 글만 바뀐다(손으로 고친 줄은 그대로) */
-function dwText(x){return (x.id==="amt"?"금액 확인: ":"날짜 확인: ")+x.t.replace(/많아요$/,"많음").replace(/늦어요$/,"늦음").replace(/빨라요$/,"빠름").replace(/달라요$/,"다름")}
+function dwText(x){return "날짜 확인: "+x.t.replace(/늦어요$/,"늦음").replace(/빨라요$/,"빠름").replace(/달라요$/,"다름")}
 function dwLeft(d){return dateCheck(d).filter(x=>x.lv==="bad"&&!d.items.some(i=>i.text===dwText(x)||(i.dk===x.id&&i.text!==i.ct)))}
 function dwSend(d){
   const l=dwLeft(d);if(!l.length)return 0;let nx=d.items;
@@ -529,13 +526,13 @@ function dwSend(d){
 }
 function warnHtml(d){
   const l=dateCheck(d),n=l.filter(x=>x.lv==="bad").length;
-  return '<div class="dwarn'+(n?" bad":"")+'" id="ckWarn"'+(l.length?"":" hidden")+">"+(l.length?"<h4>"+(n?(l.some(x=>x.id==="amt")?"안 맞는 곳 <b>":"날짜가 안 맞아요 <b>")+n+"</b>":"날짜 참고")+"</h4><ul>"+l.map(x=>'<li class="'+x.lv+'">'+(x.lv==="tip"?"<i>참고</i>":"")+"<span>"+esc(x.t)+(x.lv==="tip"?". 상황에 따라 괜찮을 수 있어요":"")+"</span></li>").join("")+"</ul>"+(n?dwLeft(d).length?'<button type="button" class="ghost" data-act="dwsend">검토 사항에 넣기</button>':'<p class="in">검토 사항에 넣어 두었어요</p>':""):"")+"</div>";
+  return '<div class="dwarn'+(n?" bad":"")+'" id="ckWarn"'+(l.length?"":" hidden")+">"+(l.length?"<h4>"+(n?"날짜가 안 맞아요 <b>"+n+"</b>":"날짜 참고")+"</h4><ul>"+l.map(x=>'<li class="'+x.lv+'">'+(x.lv==="tip"?"<i>참고</i>":"")+"<span>"+esc(x.t)+(x.lv==="tip"?". 상황에 따라 괜찮을 수 있어요":"")+"</span></li>").join("")+"</ul>"+(n?dwLeft(d).length?'<button type="button" class="ghost" data-act="dwsend">검토 사항에 넣기</button>':'<p class="in">검토 사항에 넣어 두었어요</p>':""):"")+"</div>";
 }
 function dateMarks(d){const m={};dateCheck(d).forEach(x=>x.k.forEach(k=>{if(m[k]!=="bad")m[k]=x.lv}));return m}
 /* 날짜를 적고 칸을 떠나면 다시 그리지 않고 표시만 바꾼다 */
 function paintDates(){
   const d=docOf(ui.open),b=$("ckWarn");if(!d||!b)return;b.outerHTML=warnHtml(d);const m=dateMarks(d);
-  $("sheet").querySelectorAll(".ckd").forEach(n=>{const k=m[n.dataset.ckd+":"+(n.dataset.dk||"d")];n.classList.toggle("bad",k==="bad");n.classList.toggle("tip",k==="tip")});const x=$("f-amt2");if(x)x.classList.toggle("over",m["amt2:d"]==="bad");
+  $("sheet").querySelectorAll(".ckd").forEach(n=>{const k=m[n.dataset.ckd+":"+(n.dataset.dk||"d")];n.classList.toggle("bad",k==="bad");n.classList.toggle("tip",k==="tip")});
 }
 
 /* ---------- 부서에 보낼 글 ----------
@@ -565,11 +562,6 @@ function hideDepts(){if($("dpick")){$("dpick").hidden=true;$("fDept").setAttribu
 function setDept(v){const f=$("fDept");if(f.value!==v){f.value=v;f.dispatchEvent(new Event("input",{bubbles:true}))}}
 function pickDept(n){const t=deptParts(),keep=deptList(t.head).filter(x=>x!==n);setDept((t.last===n?keep:keep.concat([n])).join(", "));hideDepts()}
 
-/* 금액: 최초 → 예산 → 최종. 숫자만 적으면 칸을 떠날 때 쉼표를 찍는다 */
-const AMT=[["amt0","최초 금액"],["amt1","예산 금액"],["amt2","최종 금액"]];
-function won(v){const s=String(v||"").trim(),n=s.replace(/[,\s원]/g,"");return /^\d{1,15}$/.test(n)?n.replace(/\B(?=(\d{3})+$)/g,","):s}
-function amtText(d){return AMT.filter(k=>d[k[0]]).map(k=>k[1].slice(0,2)+" "+d[k[0]]).join(" → ")}
-document.addEventListener("focusout",e=>{const t=e.target,f=(t.dataset||{}).f||"";if(f.indexOf("amt")||!t.isConnected)return;const v=won(t.value);if(v!==t.value){t.value=v;t.dispatchEvent(new Event("input",{bubbles:true}))}paintDates()});
 
 /* ---------- 서류 상세 ---------- */
 function typingInSheet(){const a=document.activeElement;return !!(a&&$("sheet").contains(a)&&(a.tagName==="INPUT"||a.tagName==="TEXTAREA"))}
@@ -612,7 +604,7 @@ function renderSheet(remote){
   (sim&&!d.due&&!d.dueT?"":'<div class="fld"><label for="fDueT">마감 시간</label><input id="fDueT" data-f="dueT" type="time" value="'+esc(d.dueT)+'"></div>')+
   '<button type="button" class="calrow'+(d.cal?" on":"")+'" data-act="cal" aria-pressed="'+!!d.cal+'"><span class="box">'+CHECK+'</span><span class="ct">달력에 표시<small id="calHint">'+calHint(d)+'</small></span></button>'+
   '<div class="dpick" id="dpick" role="group" aria-label="부서 고르기" hidden></div></div>'+
-  (d.type==="exp"?'<div class="amts">'+AMT.map(k=>'<div class="fld"><label for="f-'+k[0]+'">'+k[1]+'</label><input id="f-'+k[0]+'" data-f="'+k[0]+'"'+(k[0]==="amt2"&&dateMarks(d)["amt2:d"]?' class="over"':"")+' type="text" inputmode="numeric" value="'+esc(d[k[0]])+'" maxlength="20" placeholder="원" autocomplete="off"></div>').join("")+"</div>":"")+'</div>'+(d.type==="exp"?'<div class="tc">'+ckHtml(d)+"</div>":"")+'<div class="tb">'+(d.type==="exp"?warnHtml(d):"");
+  '</div>'+(d.type==="exp"?'<div class="tc">'+ckHtml(d)+"</div>":"")+'<div class="tb">'+(d.type==="exp"?warnHtml(d):"");
   SECS.forEach(s=>{
     const its=d.items,ok=its.filter(i=>i.ok).length;
     h+='<div class="sec"><h4>'+s.name+(its.length?"<small>"+ok+"/"+its.length+"</small>":"")+(ok<its.length?'<button type="button" class="ghost sendb" data-act="sendmk">부서에 보낼 글 복사</button>':"")+'</h4>'+sendHtml()+'<ul class="items">';
@@ -663,7 +655,7 @@ function closeDoc(force){
   if(d){commitDrafts(d);flush(d.id);
     const blank=ui.isNew&&!d.title.trim()&&!d.items.length&&!d.notes.length&&!d.ckCat&&!String(d.memo||"").trim();
     /* 건명 없이 부서나 날짜만 적었으면 말없이 버리지 않고 먼저 알린다 */
-    if(blank&&force!==true&&(d.dept||d.program||d.due||d.dueT||d.cal||d.status!=="review"||d.date!==ui.newDate||AMT.some(k=>d[k[0]]))){
+    if(blank&&force!==true&&(d.dept||d.program||d.due||d.dueT||d.cal||d.status!=="review"||d.date!==ui.newDate)){
       toast("건명이 없어서 아직 등록되지 않았어요. 건명을 적어 주세요.",()=>closeDoc(true),"버리고 닫기");const n=$("fTitle");if(n)n.focus();return}
     if(blank){S.docs=S.docs.filter(x=>x!==d);remove("docs",d.id)}
     else if(ui.isNew){ui.isNew=false;logDoc("new",d)}}
@@ -688,7 +680,6 @@ function exportRows(list){
     const base=[typeName(d.type),d.title,d.dept,d.program,d.date,d.due,STATUS[d.status]||"",d.done?"예":"아니오"];
     const lines=d.items.map(i=>["검토 사항",i.text,i.by||"",i.ok?"예":"아니오"])
       .concat(ckRows(d).map(r=>["제출 서류 ("+d.ckCat+")",r.n+(ckDate(r)?" ("+ckDate(r)+")":"")+(r.m?": "+r.m:""),"",CKS[r.s]||"미확인"]))
-      .concat(amtText(d)?[["금액",amtText(d),"",""]]:[])
       .concat(d.memo?[["메모",d.memo,"",""]]:[])
       .concat(d.notes.map(n=>["메모",n.text,n.by||"",""]));
     if(!lines.length)rows.push(base.concat(["","","",""]));
@@ -920,7 +911,7 @@ function searchHtml(){
   if(!ts.length)return '<p class="empty">서류 제목, 부서, 검토 사항, 메모, 일정에서 찾아요. 완료한 것도 함께 찾아요.</p>';
   const has=s=>{const l=norm(s);return ts.some(t=>l.indexOf(t)>=0)},docs=[];
   S.docs.forEach(d=>{
-    const f=[["",d.title],["부서",d.dept],["프로그램",d.program],["비목",d.ckCat],["금액",amtText(d)]]
+    const f=[["",d.title],["부서",d.dept],["프로그램",d.program],["비목",d.ckCat]]
       .concat(ckRows(d).filter(r=>r.m||ckDate(r)).map(r=>["제출 서류",r.n+(ckDate(r)?" ("+ckDate(r)+")":"")+(r.m?": "+r.m:"")]))
       .concat(d.items.map(i=>["검토 사항",i.text]))
       .concat(d.memo?[["메모",d.memo]]:[]).concat(d.notes.map(n=>["메모",n.text]));
