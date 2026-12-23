@@ -474,7 +474,7 @@ function ckHtml(d){
   let h='<div class="ck"><div class="ck-h"><h4>제출 서류</h4><span class="cat">'+esc(d.ckCat)+'</span><button type="button" class="link" data-act="ckchg" aria-expanded="'+!!ui.ckChg+'">비목 바꾸기</button><button type="button" class="ghost cka" data-act="ckadd">+ 서류 추가</button>'+ckMeter(d)+"</div>"+(ui.ckChg?ckCats(d.ckCat):"")+"<ul>";
   const mk=dateMarks(d),inp=(r,k,lab,ph)=>'<input type="text" class="ckd'+(mk[r.id+":"+k]?" "+mk[r.id+":"+k]:"")+'" data-ckd="'+esc(r.id)+'" data-dk="'+k+'" value="'+esc(r[k]||"")+'" maxlength="30" placeholder="'+(ph||"날짜")+'" autocomplete="off" title="'+esc(r[k]||"서류에 적힌 "+lab+" 적기")+'" aria-label="'+esc(r.n)+" "+lab+'">';
   ckRows(d).forEach(r=>{const t=ckHint(d.ckCat,r.n),id=esc(r.id);
-    h+='<li data-key="ck-'+id+'" class="'+(r.s||"")+'"><div class="ck-r'+(has3(r)?r.d?" r3 r4":" r3":"")+'"><span class="nm">'+esc(r.n)+(r.own?' <em class="own">추가</em>':"")+(t?"<small>"+esc(t)+"</small>":"")+'</span>'+(has3(r)?'<span class="ckd3">'+D3.concat(r.d?[["d","작성"]]:[]).map(k=>'<label data-key="'+id+"-"+k[0]+'">'+inp(r,k[0],k[1]+"일",k[1])+'<span aria-hidden="true">'+k[1]+"</span></label>").join("")+"</span>":inp(r,"d","날짜"))+'<span class="s3" role="group" aria-label="'+esc(r.n)+' 상태">'+
+    h+='<li data-key="ck-'+id+'" class="'+(r.s||"")+'"><div class="ck-r'+(has3(r)?" r3":"")+'"><span class="nm">'+esc(r.n)+(r.own?' <em class="own">추가</em>':"")+(t?"<small>"+esc(t)+"</small>":"")+'</span>'+(has3(r)?'<span class="ckd3">'+D3.map(k=>'<label data-key="'+id+"-"+k[0]+'">'+inp(r,k[0],k[1]+"일",k[1])+'<span aria-hidden="true">'+k[1]+"</span></label>").join("")+"</span>":inp(r,"d","날짜"))+'<span class="s3" role="group" aria-label="'+esc(r.n)+' 상태">'+
       Object.keys(CKS).map(k=>'<button type="button" class="'+k+'" data-act="cks" data-id="'+id+'" data-k="'+k+'" aria-pressed="'+(r.s===k)+'">'+CKS[k]+"</button>").join("")+
       '</span><button type="button" class="mb'+(r.m?" has":"")+'" data-act="ckm" data-id="'+id+'" title="메모" aria-label="'+esc(r.n)+' 메모">'+MEMOIC+'</button><button type="button" class="x" data-act="ckx" data-id="'+id+'" aria-pressed="'+(r.s==="no")+'" title="'+(r.s==="no"?"다시 살리기":"취소선 긋기 (해당 없음)")+'" aria-label="'+esc(r.n)+(r.s==="no"?" 다시 살리기":" 취소선 긋기")+'">'+(r.s==="no"?BACKIC:XICON)+"</button></div>"+
       (ckOpen.has(r.id)||(r.s==="re"&&!r.m)?'<div class="ckmw"><input type="text" class="ckmemo" data-ck="'+id+'" value="'+esc(r.m||"")+'" maxlength="200" placeholder="무엇을 다시 봐야 하는지 적기" aria-label="'+esc(r.n)+' 메모"><button type="button" class="btn" data-act="ckmok" data-id="'+id+'">등록</button></div>':
@@ -486,12 +486,12 @@ const BACKIC='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-
 const MEMOIC='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3h11v7.5L10 13.5H2.5zM5 6h6M5 8.8h3.5"/></svg>';
 
 /* ---------- 서류 날짜 ----------
-   지출결의서와 검수조서는 발의·납품·청구일을 따로 적는다. 작성일은 중요하지 않아 칸을 두지 않고, 예전에 적어 둔 값(d)만 '작성'으로 보여 준다.
+   지출결의서와 검수조서는 발의·납품·청구일을 따로 적는다. 작성일은 쓰지 않는다(예전에 적어 둔 값 d는 저장소에만 남아 있고 화면·비교·검색·내보내기에는 나오지 않는다).
    흐름: 추진 계획 보고 → 알림 → 견적 → 계약 → 지출. 같은 날은 괜찮은 것으로 본다.
    bad 확정된 기준을 어긴 것 / tip 상황에 따라 괜찮을 수 있는 것(견적서가 계획보다 빠름, 예산청구서) */
 const D3=[["d1","발의"],["d2","납품"],["d3","청구"]];
 const has3=r=>/^(지출결의서|검수조서)$/.test(String(r.n).trim());
-function ckDate(r){return has3(r)?D3.concat([["d","작성"]]).filter(k=>r[k[0]]).map(k=>k[1]+" "+r[k[0]]).join(" · "):r.d||""}
+function ckDate(r){return has3(r)?D3.filter(k=>r[k[0]]).map(k=>k[1]+" "+r[k[0]]).join(" · "):r.d||""}
 /* 손으로 적은 날짜를 읽는다: 12/8, 12.8, 2026.12.8, 12월 8일, 12/3~12/5, 1208. 해를 안 적었으면 처리일자에서 45일 뒤까지 중 가장 가까운 지난 날로 본다 */
 function dspan(v,base){
   let t=String(v||"").normalize("NFKC").replace(/(^|\D)(20\d\d|2[4-9])?(0[1-9]|1[0-2])([0-3]\d)(?!\d)/g,(m,p,y,mo,d)=>p+(y?y+".":"")+mo+"."+d);
@@ -512,7 +512,7 @@ function dateCheck(d){
   const late=(x,y,lv)=>{if(later(x,y))add(lv||"bad",w(x)+josa(x.n,"이","가")+" "+w(y)+"보다 늦어요",x,y)},early=(x,y,lv)=>{if(later(y,x)){add(lv||"bad",w(x)+josa(x.n,"이","가")+" "+w(y)+"보다 빨라요",x,y);return true}};
   const first=l=>l.slice().sort((x,y)=>x.s<y.s?-1:1)[0];      /* '최초 계획 보고'를 따로 더해 두었으면 가장 빠른 것으로 본다 */
   const rep=first(pick(/계획.*보고/)),not=first(pick(/계획.*알림/)),est=pick(/견적서/),con=pick(/계약서/),del=pick(/거래명세서/),tax=pick(/계산서/),bud=pick(/^예산청구서/);
-  const ins=one("검수조서","d2","납품일"),c1=one("지출결의서","d3","청구일"),c2=one("지출결의서","d","작성일"),pay=c1&&c2?(c2.e>c1.e?c2:c1):c1||c2;
+  const ins=one("검수조서","d2","납품일"),pay=one("지출결의서","d3","청구일");
   if(rep&&not&&rep.k!==not.k)early(not,rep);
   [rep,not].forEach((p,i,l)=>{if(p&&!(i&&l[0]&&l[0].k===p.k))con.concat(del).forEach(x=>late(p,x))});
   est.forEach(e=>{con.concat(del).forEach(x=>late(e,x));if(!(rep&&early(e,rep,"tip"))&&not)early(e,not,"tip")});
