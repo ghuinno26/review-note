@@ -18,7 +18,7 @@ const SITE = new URL("./", location.href).href;
 const DAYS = 14;
 const TYPES = { plan: "추진계획", exp: "지출결의서", bud: "예산청구서", etc: "기타(혁신)", etc2: "기타(그 외)" };
 const STATUS = { review: "검토중", "return": "반송" };
-const PCOL = { lav: ["#E1D7FF", "#5A3FB0"], sky: ["#D6E8FF", "#1F5FB8"], mint: ["#CFF1E2", "#0F6B4F"], lime: ["#E2F2C4", "#4A6A0B"], butter: ["#FFEDB8", "#8A5A00"], peach: ["#FFDDC9", "#A8481A"], rose: ["#FFD6E2", "#B02A5B"], gray: ["#E3E6EE", "#444C63"] };
+const PCOL = { lav: ["#E1D7FF", "#5A3FB0"], sky: ["#D6E8FF", "#1F5FB8"], mint: ["#CFF1E2", "#0F6B4F"], lime: ["#E2F2C4", "#4A6A0B"], butter: ["#FFEDB8", "#8A5A00"], peach: ["#FFDDC9", "#A8481A"], rose: ["#FFD6E2", "#B02A5B"], plum: ["#EFC6F2", "#7F1D84"], mocha: ["#DBC5AD", "#5F381B"], gray: ["#E3E6EE", "#444C63"] };
 const DOW = ["일", "월", "화", "수", "목", "금", "토"];
 const CHECK = '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2.5 7.4 3 3 6-6.6"/></svg>';
 const PIN = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.6 1.9 14.1 6.4M10.9 3.2 6.4 6.2 4.1 6 10 11.9l-.2-2.3 3-4.5M7 9l-4.6 4.6"/></svg>';

@@ -182,7 +182,7 @@ function setSync(){
 function loaded(c){return !!meta[c]}
 
 /* ---------- 사람별 이름 색 (각자 꾸미기에서 고른다) ---------- */
-const PCOL={lav:["라벤더","#E1D7FF","#5A3FB0"],sky:["하늘","#D6E8FF","#1F5FB8"],mint:["민트","#CFF1E2","#0F6B4F"],lime:["연두","#E2F2C4","#4A6A0B"],butter:["버터","#FFEDB8","#8A5A00"],peach:["복숭아","#FFDDC9","#A8481A"],rose:["장미","#FFD6E2","#B02A5B"],gray:["회색","#E3E6EE","#444C63"]};
+const PCOL={lav:["라벤더","#E1D7FF","#5A3FB0"],sky:["하늘","#D6E8FF","#1F5FB8"],mint:["민트","#CFF1E2","#0F6B4F"],lime:["연두","#E2F2C4","#4A6A0B"],butter:["버터","#FFEDB8","#8A5A00"],peach:["복숭아","#FFDDC9","#A8481A"],rose:["장미","#FFD6E2","#B02A5B"],plum:["자두","#EFC6F2","#7F1D84"],mocha:["모카","#DBC5AD","#5F381B"],gray:["회색","#E3E6EE","#444C63"]};
 function pkey(n){return "n"+Array.from(String(n)).map(c=>c.codePointAt(0).toString(16)).join("-")}
 function colOf(n){const k=S.people[n];return PCOL[k]?k:""}
 function whoStyle(n){const c=PCOL[colOf(n)];return c?' style="background:'+c[1]+";color:"+c[2]+'"':""}
