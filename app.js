@@ -1638,7 +1638,9 @@ window.addEventListener("pagehide",flushAll);
 window.addEventListener("beforeunload",e=>{if(!busy())return;flushAll();e.preventDefault();e.returnValue=""});      /* 아직 저장되지 않은 것이 있을 때만 '나가시겠어요?'가 뜬다 */
 setInterval(()=>{const t=ymd(new Date(clock()));if(t===TODAY||!ui.room)return;if(ui.sel===TODAY){ui.sel=t;ui.month=t.slice(0,7)}TODAY=t;renderSoon()},6e4);      /* 켜 둔 채 자정이 지나면 오늘을 바꾼다 */
 window.addEventListener("resize",()=>{if(ui.open)fitAll()});
-if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{if(ui.open)fitAll()});
+/* 글꼴은 글자 묶음별로 늦게 온다. 새 묶음이 도착해 줄이 바뀌면 칸 높이를 다시 맞춘다(안 하면 둘째 줄이 잘린다) */
+function refit(){if(ui.open)fitAll();if(ui.room&&ui.tab===MEMO)$("rows").querySelectorAll("textarea").forEach(fit)}
+if(document.fonts&&document.fonts.ready){document.fonts.ready.then(refit);if(document.fonts.addEventListener)document.fonts.addEventListener("loadingdone",refit)}
 NARROW.addEventListener("change",()=>{if(!ui.room)return;renderCal();if(ui.tab!==MEMO)renderList()});
 /* 목록 윗줄: 붙었는지(맨 위로 단추·모서리)와 높이(칸 이름 줄이 붙을 자리)를 챙긴다 */
 new IntersectionObserver(l=>{const e=l[l.length-1];$("listHead").classList.toggle("stuck",!e.isIntersecting&&e.boundingClientRect.top<0)}).observe($("lhTop"));
