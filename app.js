@@ -333,7 +333,7 @@ let memosLoaded=false;
 function memoBusy(){const e=document.activeElement;return !!(e&&$("rows").contains(e)&&(e.dataset.memo||e.id==="memoAdd"))}
 function renderMemos(force){
   const ts=terms(ui.lq),mm=S.memos.filter(m=>{const l=norm(m.text+"\n"+m.by);return ts.every(t=>l.indexOf(t)>=0)});
-  $("paperTitle").innerHTML="메모<small>"+(ts.length?mm.length+" / ":"")+S.memos.length+"개</small>";$("newBtn").hidden=true;$("arch").innerHTML="";
+  $("paperTitle").innerHTML='<span class="tt">메모</span><small>'+(ts.length?mm.length+" / ":"")+S.memos.length+"개</small>";$("newBtn").hidden=true;$("arch").innerHTML="";
   if(!force&&memoBusy()&&$("memoAdd"))return;   /* 적는 중에는 다시 그리지 않는다 */
   const draft=$("memoAdd")?$("memoAdd").value:"";
   const list=mm.sort((x,y)=>(y.pin?1:0)-(x.pin?1:0)||(x.done?1:0)-(y.done?1:0)||(y.ts||0)-(x.ts||0));   /* 고정 → 진행 중 → 끝낸 것 */
@@ -385,7 +385,7 @@ function renderList(){
   const open=all.filter(d=>!d.done).sort((a,b)=>(b.pin?1:0)-(a.pin?1:0)||(b.date||"").localeCompare(a.date||"")||(b.ts||0)-(a.ts||0));
   const done=all.filter(d=>d.done).sort((a,b)=>(b.date||"").localeCompare(a.date||""));
   ui.ord={open:open.map(d=>d.id),done:done.map(d=>d.id)};      /* 서류를 연 채로 앞뒤로 넘길 때 쓰는 순서 */
-  $("paperTitle").innerHTML=esc(typeName(ui.tab))+"<small>진행 중 "+(on?open.length+" / "+act.length:open.length)+"건</small>";
+  $("paperTitle").innerHTML='<span class="tt">'+esc(typeName(ui.tab))+"</span><small>진행 중 "+(on?open.length+" / "+act.length:open.length)+"건</small>";
   $("rows").classList.toggle("cf",open.some(d=>cfOf(d).length));   /* 확인자를 표시한 서류가 하나도 없으면 확인 칸을 뺀다 */
   $("rows").classList.toggle("nodue",!open.some(d=>d.due));   /* 마감을 적은 서류가 하나도 없으면 마감 칸을 뺀다 */
   /* 넓은 화면에서는 줄마다 처리일·마감·수정·등록·상태를 칸으로 나눠 표처럼 보여 준다 (서류철 폭 기준, CSS @container) */
