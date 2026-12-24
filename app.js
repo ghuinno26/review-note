@@ -45,6 +45,20 @@ function $(id){return document.getElementById(id)}
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{if(v==null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){}}
 
+/* ---------- 화면 바꾸기 ----------
+   setH: 내용이 그대로면 손대지 않는다. 저장이 서버에 닿을 때마다 같은 내용을 다시 그리면 누르던 단추가 바뀌어 클릭이 씹히고 초점도 잃는다.
+   바꿀 때는 초점이 있던 단추를 새 내용에서 다시 찾아 준다. 이 칸들에는 innerHTML을 직접 쓰지 않는다 */
+function selOf(n){const s=["act","id","k","mk","n","d","c"].filter(x=>n.dataset[x]!=null).map(x=>"[data-"+x+'="'+CSS.escape(n.dataset[x])+'"]').join("");return s?"button"+s:""}
+function keepFocus(el,fn){const n=document.activeElement,s=n&&n.tagName==="BUTTON"&&el.contains(n)?selOf(n):"";fn();if(s&&!el.contains(document.activeElement)){const m=el.querySelector(s);if(m)m.focus({preventScroll:true})}}
+function setH(el,h){if(el.__h===h)return;keepFocus(el,()=>{el.innerHTML=h});el.__h=h}
+/* 누르고 있는 동안(누름~뗌)에는 화면을 바꾸지 않고 미뤄 둔다: 상대가 고친 내용이 들어오거나 칸이 접히면서 누르던 자리가 움직이면 클릭이 씹힌다 */
+let press=false,pressT=0;const held=new Map();
+function whenUp(key,fn){if(press)held.set(key,fn);else fn()}
+function release(){clearTimeout(pressT);if(!press)return;press=false;const l=[...held.values()];held.clear();l.forEach(f=>f())}
+document.addEventListener("pointerdown",()=>{press=true;clearTimeout(pressT);pressT=setTimeout(release,4000)},true);
+["pointerup","pointercancel"].forEach(n=>document.addEventListener(n,e=>{clearTimeout(pressT);pressT=setTimeout(release,e.pointerType==="mouse"?20:80)},true));
+document.addEventListener("pointermove",e=>{if(press&&e.pointerType==="mouse"&&!e.buttons)release()},{passive:true});
+
 let TODAY = ymd(new Date(clock()));
 if(/^\?r=\d+$/.test(location.search))history.replaceState(null,"",location.pathname+location.hash);   /* 새로고침 안내로 다시 연 주소는 원래대로 */
 let DEEP=(location.hash.match(/^#doc=([A-Za-z0-9_-]{1,64})$/)||[])[1]||"";
@@ -76,7 +90,10 @@ const pend={};            /* id -> {coll, patch, timer}: 입력 중인 변경을
 function refOf(c,id){return doc(db,"rooms",ui.room,c,id)}
 function werr(e){ if(e&&e.code==="not-found")return; console.error("[검토노트] 저장 실패",e); failed=e; setSync(); }
 /* 저장할 때마다 서버 시각(ut)을 남긴다. 구글 캘린더 연결이 전부가 아니라 '바뀐 것만' 읽게 하려는 것 */
-function save(c,id,p){updateDoc(refOf(c,id),Object.assign({},p,{ut:serverTimestamp()})).catch(werr)}
+let inflight=0;                                /* 서버에 아직 닿지 않은 저장 수 */
+function track(p){inflight++;const f=()=>{inflight--};p.then(f,f);return p}
+function busy(){return inflight>0||Object.keys(pend).length>0}
+function save(c,id,p){track(updateDoc(refOf(c,id),Object.assign({},p,{ut:serverTimestamp()}))).catch(werr)}
 function flush(id){const p=pend[id];if(!p)return;clearTimeout(p.timer);delete pend[id];save(p.coll,id,p.patch);setSync()}
 function flushAll(){Object.keys(pend).forEach(flush)}
 /* 등록한 사람이 아닌 사람이 서류를 바꾸면 '수정'으로 남긴다 */
@@ -89,8 +106,8 @@ function mark(c,id,p){
 }
 function patchLater(c,id,p){p=mark(c,id,p);const q=pend[id]||(pend[id]={coll:c,patch:{}});Object.assign(q.patch,p);clearTimeout(q.timer);q.timer=setTimeout(()=>flush(id),450);setSync()}
 function patch(c,id,p){p=mark(c,id,p);flush(id);save(c,id,p)}
-function create(c,obj){const data=Object.assign({},obj,{ut:serverTimestamp()});delete data.id;setDoc(refOf(c,obj.id),data).catch(werr)}
-function remove(c,id){const p=pend[id];if(p){clearTimeout(p.timer);delete pend[id]}deleteDoc(refOf(c,id)).catch(werr)}
+function create(c,obj){const data=Object.assign({},obj,{ut:serverTimestamp()});delete data.id;track(setDoc(refOf(c,obj.id),data)).catch(werr)}
+function remove(c,id){const p=pend[id];if(p){clearTimeout(p.timer);delete pend[id]}track(deleteDoc(refOf(c,id))).catch(werr)}
 /* 지울 때는 휴지통(trash)에 한 벌 남긴다. 30일 동안 되살릴 수 있다 */
 function toss(c,obj){const data=Object.assign({},obj);delete data.id;delete data.ut;
   setDoc(refOf("trash",obj.id),{c:c,data:data,by:ui.name,at:clock(),ut:serverTimestamp()}).catch(werr);remove(c,obj.id)}
@@ -137,7 +154,7 @@ function connect(){
   },err=>{console.error("[검토노트] 대화 불러오기 실패",err)}));
   S.people={};
   unsub.push(onSnapshot(collection(db,"rooms",ui.room,"people"),snap=>{
-    const m={};snap.docs.forEach(d=>{const v=d.data();if(v&&v.name)m[v.name]=v.color});S.people=m;renderDock();renderAll(true);
+    const m={};snap.docs.forEach(d=>{const v=d.data();if(v&&v.name)m[v.name]=v.color});S.people=m;renderDock();renderSoon();
   },err=>{console.error("[검토노트] 이름 색 불러오기 실패",err)}));
   if(!seen){seen=clock();lsSet(KEY+"-seen",String(seen))}
   unsub.push(onSnapshot(query(collection(db,"rooms",ui.room,"log"),orderBy("ts","desc"),limit(60)),snap=>{
@@ -145,12 +162,12 @@ function connect(){
   },err=>{console.error("[검토노트] 알림 불러오기 실패",err)}));
   unsub.push(onSnapshot(collection(db,"rooms",ui.room,"memos"),snap=>{
     S.memos=snap.docs.map(d=>{const o=Object.assign({text:"",by:"",ts:0},d.data(),{id:d.id});if(pend[d.id])Object.assign(o,pend[d.id].patch);return o});
-    memosLoaded=true;autoBackup();renderTabs();if(ui.tab===MEMO)renderList();if($("topRes")&&!$("topRes").hidden)renderTopRes();
+    memosLoaded=true;autoBackup();renderTabs();whenUp("memo",()=>{if(ui.tab===MEMO)renderList();if($("topRes")&&!$("topRes").hidden)renderTopRes()});
   },err=>{console.error("[업무 노트] 메모 불러오기 실패",err)}));
   ["docs","events"].forEach(c=>{
     unsub.push(onSnapshot(collection(db,"rooms",ui.room,c),{includeMetadataChanges:true},snap=>{
       S[c]=snap.docs.map(d=>shape(c,d.id,d.data()));
-      const first=!meta[c];meta[c]=snap.metadata;failed=null;setSync();renderAll(true);autoBackup();
+      const first=!meta[c];meta[c]=snap.metadata;failed=null;setSync();if(first)renderAll(true);else renderSoon();autoBackup();
       if(first&&c==="docs"){tabIntoView();if(DEEP){const d=docOf(DEEP);DEEP="";if(d){ui.tab=d.type;ui.arch=!!d.done;renderTabs();renderList();tabIntoView();openDoc(d.id,false)}}}
     },err=>{console.error("[검토노트] 연결 실패",err);failed=err;setSync();renderAll(true)}));
   });
@@ -178,7 +195,8 @@ function setSync(){
   else if(m.some(x=>!x)){t="연결 중…";cls="warn"}
   else if(Object.keys(pend).length||m.some(x=>x.hasPendingWrites)){t="저장 중…";cls="warn"}
   else if(m.some(x=>x.fromCache)){t=navigator.onLine===false?"오프라인":"연결 중…";cls="warn"}
-  el.textContent=t;el.title=t;el.className="badge"+(cls?" "+cls:"");
+  if(!failed&&navigator.onLine===false){t=busy()?"오프라인 · 저장 대기":"오프라인";cls="warn"}
+  el.textContent=t;el.title=t==="오프라인 · 저장 대기"?"인터넷이 다시 연결되면 저절로 저장돼요. 그때까지 창을 닫지 마세요.":t;el.className="badge"+(cls?" "+cls:"");
   $("failBar").hidden=!failed;
 }
 function loaded(c){return !!meta[c]}
@@ -211,7 +229,7 @@ let dSeen=null;
 function dSeenOf(){if(!dSeen){try{dSeen=JSON.parse(lsGet(KEY+"-dseen")||"null")}catch(e){}if(!dSeen||!dSeen.b)dSeen={b:clock(),m:{}},lsSet(KEY+"-dseen",JSON.stringify(dSeen));if(!dSeen.m)dSeen.m={}}return dSeen}
 const lastBy=d=>(d.lat||0)>=(d.eat||0)&&d.lat?d.lby:d.eby||d.by,lastAt=d=>Math.max(d.lat||0,d.eat||0,d.ts||0);
 function docChanged(d){const by=lastBy(d),at=lastAt(d);if(!ui.name||!by||by===ui.name||d.done||d.id===ui.open)return false;const s=dSeenOf();return at>Math.max(s.b,s.m[d.id]||0)}
-function seenDoc(id){const s=dSeenOf(),d=docOf(id);s.m[id]=Math.max(clock(),d?lastAt(d):0);Object.keys(s.m).forEach(k=>{if(s.m[k]<=s.b)delete s.m[k]});lsSet(KEY+"-dseen",JSON.stringify(s))}
+function seenDoc(id){dSeen=null;const s=dSeenOf(),d=docOf(id);s.m[id]=Math.max(clock(),d?lastAt(d):0);Object.keys(s.m).forEach(k=>{if(s.m[k]<=s.b)delete s.m[k]});lsSet(KEY+"-dseen",JSON.stringify(s))}
 function edited(d,withTime){return d.eby&&d.eby!==d.by?d.eby+" 수정"+(withTime&&d.eat?" "+stampText(d.eat):""):""}
 function whoLine(d,withTime){return [d.by?d.by+" 등록":"",edited(d,withTime)].filter(Boolean).join(" · ")}
 function typeName(k){const t=TYPES.find(t=>t.k===k);return t?t.name:""}
@@ -274,7 +292,7 @@ function renderCal(){
     const cls="day"+(d.getMonth()!==m-1?" out":"")+(hol||d.getDay()===0?" sun":d.getDay()===6?" sat":"")+(hol?" hol":"")+(k===TODAY?" today":"")+(k===ui.sel?" sel":"")+(Math.floor(i/7)!==wkRow?" wk-off":"");
     h+='<button type="button" class="'+cls+'" data-act="pick" data-d="'+k+'" aria-label="'+longDate(k)+(hol?", "+hol:"")+(mk?", 기록 있음":"")+'"'+(hol?' title="'+hol+'"':"")+(k===ui.sel?' aria-current="date"':"")+'><span class="n">'+d.getDate()+'</span>'+(hol?'<span class="hn">'+esc(hol.replace(/^대체공휴일.*/,"대체공휴일"))+"</span>":"")+'<span class="marks">'+dots+"</span></button>";
   }
-  $("calGrid").innerHTML=h;
+  setH($("calGrid"),h);
   {const o=lsGet(KEY+"-calfold")==="open",nE=S.events.filter(e=>!e.done&&e.date===TODAY).length,nD=S.docs.filter(d=>!d.done&&d.cal&&calDate(d)===TODAY).length;$("cal").classList.toggle("fold",!o);$("calSum").setAttribute("aria-expanded",o);$("calSum").innerHTML="<b>"+longDate(TODAY)+"</b><span>"+([nE?"일정 "+nE:"",nD?"서류 "+nD:""].filter(Boolean).join(" · ")||"일정 없음")+"</span><em>"+(o?"접기":"달력")+"</em>"}
   const wk=weekMode();
   $("cal").classList.toggle("wk",!ui.calOpen);
@@ -292,7 +310,7 @@ function renderDay(){
     h+='<li><button type="button" class="link" data-act="toggledone" aria-expanded="'+ui.doneEv+'">완료한 일정 '+done.length+"건 "+(ui.doneEv?"숨기기":"보기")+"</button></li>";
     if(ui.doneEv)done.forEach(e=>{h+='<li class="ev done"><button type="button" class="chk on" data-act="evundo" data-id="'+e.id+'" aria-label="'+esc(e.title)+' 다시 진행 중으로">'+CHECK+'</button><span class="txt">'+esc(e.title)+"</span></li>"});
   }
-  $("dayList").innerHTML=h;renderBig();
+  setH($("dayList"),h);renderBig();
 }
 /* ---------- 달력 크게 보기: 한 달을 화면 가득 펼쳐 이름까지 보여 준다. 고른 날과 달은 작은 달력과 같이 움직인다 ---------- */
 function openBig(){ui.big=true;ui.month=ui.sel.slice(0,7);renderCal();renderDay();const n=$("bGrid").querySelector(".bc.sel .bn");if(n)n.focus()}
@@ -326,14 +344,14 @@ function renderTabs(){
     const c=S.docs.filter(d=>d.type===t.k&&!d.done).length;
     h+='<button type="button" role="tab" class="tab '+t.k+'" data-act="tab" data-k="'+t.k+'" aria-selected="'+(ui.tab===t.k)+'">'+t.name+(c?'<span class="c">'+c+"</span>":"")+"</button>";
   });
-  $("tabs").innerHTML=h;$("paper").className="paper "+(ui.tab===MEMO?"mm":ui.tab)+(ui.tab===TYPES[0].k?" t0":"");
+  setH($("tabs"),h);$("paper").className="paper "+(ui.tab===MEMO?"mm":ui.tab)+(ui.tab===TYPES[0].k?" t0":"");
 }
 /* ---------- 메모 탭: 대화와 별개로 적어 두는 팀 메모 ---------- */
 let memosLoaded=false;
 function memoBusy(){const e=document.activeElement;return !!(e&&$("rows").contains(e)&&(e.dataset.memo||e.id==="memoAdd"))}
 function renderMemos(force){
   const ts=terms(ui.lq),mm=S.memos.filter(m=>{const l=norm(m.text+"\n"+m.by);return ts.every(t=>l.indexOf(t)>=0)});
-  $("paperTitle").innerHTML='<span class="tt">메모</span><small>'+(ts.length?mm.length+" / ":"")+S.memos.length+"개</small>";$("newBtn").hidden=true;$("arch").innerHTML="";
+  $("paperTitle").innerHTML='<span class="tt">메모</span><small>'+(ts.length?mm.length+" / ":"")+S.memos.length+"개</small>";$("newBtn").hidden=true;setH($("arch"),"");
   if(!force&&memoBusy()&&$("memoAdd"))return;   /* 적는 중에는 다시 그리지 않는다 */
   const draft=$("memoAdd")?$("memoAdd").value:"";
   const list=mm.sort((x,y)=>(y.pin?1:0)-(x.pin?1:0)||(x.done?1:0)-(y.done?1:0)||(y.ts||0)-(x.ts||0));   /* 고정 → 진행 중 → 끝낸 것 */
@@ -344,7 +362,7 @@ function renderMemos(force){
       '<div class="mm-by">'+(m.by?whoChip(m.by):"")+'<span class="when">'+(m.ts?stampText(m.ts):"")+"</span>"+(m.eby&&m.eby!==m.by?'<small class="edby">'+esc(m.eby)+" 수정"+(m.eat?" "+stampText(m.eat):"")+"</small>":"")+"</div></li>";
   });
   if(!list.length)h+='<li class="none-yet">'+(ts.length?"'"+esc(ui.lq.trim())+"'에 맞는 메모가 없어요.":memosLoaded?"아직 메모가 없어요. 위 칸에 적으면 팀 모두에게 보여요.":"불러오는 중…")+"</li>";
-  $("rows").innerHTML=h;$("rows").classList.add("memos");
+  $("rows").innerHTML=h;$("rows").__h=null;$("rows").classList.add("memos");
   if(draft)$("memoAdd").value=draft;
   $("rows").querySelectorAll("textarea").forEach(fit);
 }
@@ -410,7 +428,7 @@ function renderList(){
       (rd?'<small class="rd'+(rd.n>=7?" long":"")+'" title="'+esc(rd.tip)+'">'+rd.t+"</small>":"")+
       "</button>"+pinBtn("docs",d.id,d.pin,d.title||"제목 없는 서류")+"</li>";
   });
-  $("rows").innerHTML=h||'<li class="none-yet">'+(loaded("docs")?ts.length?"'"+esc(ui.lq.trim())+"'에 맞는 진행 중 서류가 없어요."+(done.length?" 아래 완료 보관에 "+done.length+"건 있어요.":"")+' <button type="button" class="link" data-act="lqall">모든 탭에서 찾기</button>':ui.fMe&&!ui.fSt&&!ui.fDept?"내가 확인 안 한 서류가 없어요. 다 봤어요.":on?"고른 조건에 맞는 진행 중 서류가 없어요.":"진행 중인 서류가 없어요. 새 서류를 눌러 첫 건을 적어 보세요.":"불러오는 중…")+"</li>";
+  setH($("rows"),h||'<li class="none-yet">'+(loaded("docs")?ts.length?"'"+esc(ui.lq.trim())+"'에 맞는 진행 중 서류가 없어요."+(done.length?" 아래 완료 보관에 "+done.length+"건 있어요.":"")+' <button type="button" class="link" data-act="lqall">모든 탭에서 찾기</button>':ui.fMe&&!ui.fSt&&!ui.fDept?"내가 확인 안 한 서류가 없어요. 다 봤어요.":on?"고른 조건에 맞는 진행 중 서류가 없어요.":"진행 중인 서류가 없어요. 새 서류를 눌러 첫 건을 적어 보세요.":"불러오는 중…")+"</li>");
   let a="";
   if(done.length){
     a='<button type="button" class="arch-btn" data-act="arch" aria-expanded="'+(ui.arch||!!ts.length)+'"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 3 4 4-4 4"/></svg>완료 보관 '+done.length+"건</button>";
@@ -421,7 +439,7 @@ function renderList(){
         if(op)a+="<ul>"+g.l.map(d=>'<li><button type="button" class="chk on" data-act="undone" data-id="'+d.id+'" aria-label="'+esc(d.title)+' 다시 진행 중으로">'+CHECK+'</button><button type="button" class="t" data-act="open" data-id="'+d.id+'">'+(ts.length&&d.title?hl(d.title,ts):esc(d.title||"제목 없는 서류"))+hitHtml(d,ts,hit.get(d.id)||[])+"</button>"+(d.date?'<span class="ad">'+shortDate(d.date)+"</span>":"")+"</li>").join("")+"</ul>"});
     }
   }
-  $("arch").innerHTML=a;$("arch").hidden=!done.length;
+  setH($("arch"),a);$("arch").hidden=!done.length;
 }
 
 /* ---------- 제출 서류 체크리스트 (지출결의서) ----------
@@ -739,6 +757,7 @@ function morph(a,b,act){
   const box=news[j];putSide(a,kids.slice(0,i),news.slice(0,j),kids[i]);putSide(a,kids.slice(i+1),news.slice(j+1),null);
   if(kids[i]!==act)morph(kids[i],box,act);
 }
+let sheetH="";
 function renderSheet(remote){
   if(ckDrag&&ckDrag.on){ckDrag.dirty=true;return}      /* 순서를 끌어 옮기는 중에는 손을 뗀 뒤에 다시 그린다 */
   const d=docOf(ui.open);
@@ -778,20 +797,23 @@ function renderSheet(remote){
   (d.done?'<button type="button" class="ghost" data-act="undone" data-id="'+d.id+'">다시 진행 중으로</button>':'<button type="button" class="btn" data-act="done" data-id="'+d.id+'">완료로 표시</button>')+"</span>"+
   (ui.confirmDel?'<span><button type="button" class="del" data-act="delyes">정말 삭제</button><button type="button" class="link" data-act="delno" style="margin-left:8px">취소</button></span>':'<button type="button" class="del" data-act="del">삭제</button>')+"</div></div></div></div>";
   const cn=same&&$("ckNew")?$("ckNew").value:"";$("sheet").classList.toggle("wide",d.type==="exp"&&!!d.ckCat);
+  if(remote&&same&&h===sheetH&&!$("scrim").hidden)return;      /* 내 저장이 서버에 닿았다는 소식뿐이면 그대로 둔다 */
+  sheetH=h;
   if(remote&&same&&typingInSheet()){
     const box=document.createElement("div");box.className=$("sheet").className;box.innerHTML=h;$("sheet").querySelectorAll("textarea").forEach(t=>t.removeAttribute("style"));
     morph($("sheet"),box,document.activeElement);
     if($("ckNew")&&!$("ckNew").value)$("ckNew").value=cn;ADDS.forEach(k=>{const n=$("add-"+k);if(n&&keep[k]&&!n.value)n.value=keep[k]});
     fitAll();if(body0)body0.scrollTop=top0;if(tb0)tb0.scrollTop=topB;return;
   }
-  $("sheet").innerHTML=h;if(cn&&$("ckNew"))$("ckNew").value=cn;$("scrim").hidden=false;document.documentElement.style.overflow="hidden";
+  keepFocus($("sheet"),()=>{$("sheet").innerHTML=h});if(cn&&$("ckNew"))$("ckNew").value=cn;$("scrim").hidden=false;document.documentElement.style.overflow="hidden";
   ADDS.forEach(k=>{const n=$("add-"+k);if(n&&keep[k])n.value=keep[k]});
   fitAll();const body1=$("sheet").querySelector(".sheet-body");if(body1&&top0)body1.scrollTop=top0;if(topB)$("sheet").querySelector(".tb").scrollTop=topB;
 }
 const ADDS=["first","note"];let sheetFor=null;
 /* 여러 줄 입력칸 높이를 내용에 맞춘다 */
 function fit(t){t.style.height="auto";t.style.height=(t.scrollHeight+t.offsetHeight-t.clientHeight)+"px"}
-function fitAll(){$("sheet").querySelectorAll("textarea").forEach(fit)}
+/* 높이를 한꺼번에 재고 한꺼번에 적용한다(하나씩 하면 칸 수만큼 화면을 다시 계산해서 느리다) */
+function fitAll(){const l=[...$("sheet").querySelectorAll("textarea")];l.forEach(t=>{t.style.height="auto"});const n=l.map(t=>t.scrollHeight+t.offsetHeight-t.clientHeight);l.forEach((t,i)=>{t.style.height=n[i]+"px"})}
 function edby(i){return i.eby&&i.eby!==i.by?'<small class="edby">'+esc(i.eby)+" 수정"+(i.eat?" "+stampText(i.eat):"")+"</small>":""}
 function dupHtml(d){const k=flat(d.title),x=k.length>7&&S.docs.find(o=>o!==d&&o.id!==d.id&&o.type===d.type&&flat(o.title)===k);
   return '<div class="dup" id="dupBox"'+(x?"":" hidden")+">"+(x?"<span>같은 건명이 이미 있어요. <b>"+esc([x.date?shortDate(x.date)+" 처리":"",x.done?"완료":stName(x),x.by?x.by+" 등록":""].filter(Boolean).join(" · "))+'</b></span><button type="button" class="ghost" data-act="dupgo" data-id="'+x.id+'">그 서류 열기</button>':"")+"</div>"}
@@ -1282,15 +1304,16 @@ function statsHtml(){
 }
 
 let panelMode="";
-function renderPanel(){
+function renderPanel(remote){
   const sc=$("pscrim"),mode=ui.menu?"menu":ui.trash?"trash":ui.stats?"stats":ui.search?"search":ui.talk?"talk":ui.feed?"feed":ui.people?"people":"";
   sc.classList.toggle("attop",mode==="search"||mode==="talk"||mode==="menu");$("psheet").classList.toggle("tkbox",mode==="talk");
   if(!mode){panelMode="";sc.hidden=true;if(!ui.open&&!ui.big)document.documentElement.style.overflow="";return}
   if(mode==="search"&&panelMode==="search"&&$("srRes")){$("srRes").innerHTML=searchHtml();return}   /* 입력칸은 그대로 두고 결과만 바꾼다 */
   if(mode==="talk"&&panelMode==="talk"&&$("tkList")){const l=$("tkList"),near=l.scrollHeight-l.scrollTop-l.clientHeight<60;l.innerHTML=talkHtml();if(near)talkBottom();return}
   const b0=$("psheet").querySelector(".sheet-body"),top0=panelMode===mode&&b0?b0.scrollTop:0;
-  panelMode=mode;
-  $("psheet").innerHTML=mode==="menu"?menuHtml():mode==="trash"?trashHtml():mode==="stats"?statsHtml():mode==="search"?searchShell():mode==="talk"?talkShell():mode==="feed"?feedHtml():peopleHtml();
+  const panelSame=panelMode===mode;panelMode=mode;
+  const ph=mode==="menu"?menuHtml():mode==="trash"?trashHtml():mode==="stats"?statsHtml():mode==="search"?searchShell():mode==="talk"?talkShell():mode==="feed"?feedHtml():peopleHtml();
+  if(!(remote&&!sc.hidden&&panelSame&&$("psheet").__h===ph)){$("psheet").innerHTML=ph;$("psheet").__h=ph}
   $("psheet").setAttribute("aria-label",mode==="menu"?"메뉴":mode==="trash"?"휴지통과 백업":mode==="stats"?"자주 틀리는 항목":mode==="search"?"검색":mode==="talk"?"팀 대화":mode==="feed"?"알림":"사람별 진행 업무");
   sc.hidden=false;document.documentElement.style.overflow="hidden";
   const b1=$("psheet").querySelector(".sheet-body");if(b1&&top0)b1.scrollTop=top0;
@@ -1299,8 +1322,11 @@ function renderPanel(){
 function closePanel(){ui.feed=false;ui.people=false;ui.search=false;ui.talk=false;ui.tq="";ui.menu=false;ui.stats=false;ui.trash=false;renderPanel()}
 function nameHint(){if(ui.name||ui.hinted)return;ui.hinted=true;toast("이름을 저장하면 누가 등록했는지 표시돼요. 메뉴의 꾸미기에서 정할 수 있어요.")}
 
+let soonT=0,typeT=0;
+function renderSoon(){if(!soonT)soonT=setTimeout(()=>{soonT=0;whenUp("all",()=>renderAll(true))},0)}      /* 여러 자료가 한꺼번에 들어와도 한 번만 그린다 */
+function listSoon(){clearTimeout(typeT);typeT=setTimeout(()=>{renderCal();renderDay();renderTabs();renderList()},140)}      /* 서류 창에서 글자를 적는 동안 뒤쪽 목록은 잠깐 쉴 때 그린다 */
 function renderAll(fromRemote){
-  renderCal();renderDay();renderTabs();renderList();renderPanel();
+  clearTimeout(typeT);renderCal();renderDay();renderTabs();renderList();renderPanel(fromRemote);
   renderSheet(fromRemote);
 }
 
@@ -1556,7 +1582,7 @@ document.addEventListener("input",e=>{
   if(t.id==="fTitle"&&/\n/.test(t.value)){t.value=t.value.replace(/\s*\n\s*/g," ");fit(t)}
   const f=ds.f;if(!f)return;
   const d=docOf(ui.open);if(!d)return;
-  d[f]=t.value;patchLater("docs",d.id,{[f]:t.value});logDoc("edit",d);renderCal();renderDay();renderTabs();renderList();
+  d[f]=t.value;patchLater("docs",d.id,{[f]:t.value});logDoc("edit",d);listSoon();
   if(f==="title"&&$("dupBox"))$("dupBox").outerHTML=dupHtml(d);
   if(f==="title"&&d.type==="exp"&&!d.ckCat&&!d.done){const c=$("sheet").querySelector(".ck.pick");if(c)c.outerHTML=ckPick(d)}
   if(f==="dept"&&document.activeElement===t)showDepts();
@@ -1567,9 +1593,9 @@ document.addEventListener("change",e=>{if(e.target.id!=="fType")return;const d=d
 document.addEventListener("change",e=>{if(e.target.id==="fDeptSel"){ui.fDept=e.target.value;ui.pg=1;renderList();listStart();const s=$("fDeptSel");if(s)s.focus()}});
 document.addEventListener("focusin",e=>{if(e.target.id==="fDept")showDepts()});
 document.addEventListener("mousedown",e=>{if(e.target.closest("#dpick,[data-act=dwsend]"))e.preventDefault();else if(e.target.id==="fDept"&&document.activeElement===e.target)showDepts()});
-document.addEventListener("focusout",e=>{if(e.target.id==="fDept"&&e.target.isConnected){setDept(deptFix(e.target.value));hideDepts()}});
-document.addEventListener("focusout",e=>{const ds=e.target.dataset||{};if(ds.ckd&&e.target.isConnected)paintDates();if(ds.it||ds.note)editLine(e.target,true);
-  if(ds.memo){const m=S.memos.find(x=>x.id===ds.memo);if(m&&!m.text.trim()){S.memos=S.memos.filter(x=>x!==m);remove("memos",m.id);renderTabs()}else flush(ds.memo);setTimeout(()=>{if(ui.tab===MEMO)renderMemos()},0)}});
+document.addEventListener("focusout",e=>{if(e.target.id==="fDept"&&e.target.isConnected){setDept(deptFix(e.target.value));whenUp("dept",()=>{if(document.activeElement!==$("fDept"))hideDepts()})}});
+document.addEventListener("focusout",e=>{const ds=e.target.dataset||{};if(ds.ckd&&e.target.isConnected)whenUp("dates",paintDates);if(ds.it||ds.note)editLine(e.target,true);
+  if(ds.memo){const m=S.memos.find(x=>x.id===ds.memo);if(m&&!m.text.trim()){S.memos=S.memos.filter(x=>x!==m);remove("memos",m.id);renderTabs()}else flush(ds.memo);setTimeout(()=>whenUp("memo",()=>{if(ui.tab===MEMO)renderMemos()}),0)}});
 $("ask").addEventListener("click",e=>{if(e.target===$("ask"))$("ask").close()});
 document.addEventListener("focusin",e=>{if(e.target.id==="topQ"&&ui.q.trim())renderTopRes()});
 document.addEventListener("pointerdown",e=>{if(!$("topRes").hidden&&!e.target.closest("#topQw"))closeTopRes()});
@@ -1609,6 +1635,8 @@ document.addEventListener("keydown",e=>{
   if(ui.open)closeDoc();else if(panelOn())closePanel();else if(ui.big)closeBig()});
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")flushAll()});
 window.addEventListener("pagehide",flushAll);
+window.addEventListener("beforeunload",e=>{if(!busy())return;flushAll();e.preventDefault();e.returnValue=""});      /* 아직 저장되지 않은 것이 있을 때만 '나가시겠어요?'가 뜬다 */
+setInterval(()=>{const t=ymd(new Date(clock()));if(t===TODAY||!ui.room)return;if(ui.sel===TODAY){ui.sel=t;ui.month=t.slice(0,7)}TODAY=t;renderSoon()},6e4);      /* 켜 둔 채 자정이 지나면 오늘을 바꾼다 */
 window.addEventListener("resize",()=>{if(ui.open)fitAll()});
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{if(ui.open)fitAll()});
 NARROW.addEventListener("change",()=>{if(!ui.room)return;renderCal();if(ui.tab!==MEMO)renderList()});
@@ -1616,6 +1644,12 @@ NARROW.addEventListener("change",()=>{if(!ui.room)return;renderCal();if(ui.tab!=
 new IntersectionObserver(l=>{const e=l[l.length-1];$("listHead").classList.toggle("stuck",!e.isIntersecting&&e.boundingClientRect.top<0)}).observe($("lhTop"));
 new ResizeObserver(()=>{document.body.style.setProperty("--dh",$("dock").offsetHeight+"px")}).observe($("dock"));
 new ResizeObserver(()=>{$("paper").style.setProperty("--lh",$("listHead").offsetHeight+"px")}).observe($("listHead"));
+/* 한 기기에서 창을 둘 열어 두면: 한쪽에서 본 서류·읽은 알림을 다른 쪽에도 맞춘다 */
+window.addEventListener("storage",e=>{
+  if(e.key===KEY+"-dseen"){dSeen=null;if(ui.room)renderSoon()}
+  else if(e.key===KEY+"-seen"){seen=+e.newValue||0;renderBell()}
+  else if(e.key===KEY+"-read"){readIds.clear();String(e.newValue||"").split(",").filter(Boolean).forEach(i=>readIds.add(i));renderBell()}
+});
 window.addEventListener("online",setSync);window.addEventListener("offline",setSync);
 $("passShow").addEventListener("change",e=>{$("passInput").type=e.target.checked?"text":"password"});
 
