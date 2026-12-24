@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getFirestore, collection, doc, onSnapshot, getDoc, setDoc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, collection, doc, onSnapshot, getDoc, setDoc, updateDoc, serverTimestamp, query, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 /* 업무 노트 위젯: 사이트와 같은 저장소를 실시간으로 본다.
    탭 세 개 — 일정: 앞으로 2주의 일정과 '달력에 표시'한 서류를 날짜별로 보여 주고, 여기서 일정을 적거나 완료로 표시하면 사이트에도 바로 반영된다.
@@ -53,7 +53,7 @@ function enter(code) {
   ui.room = code; $("gate").hidden = true; $("main").hidden = false; $("tabs").hidden = false; barState(); $("dot").hidden = false; $("menuBtn").hidden = false;
   unsub.forEach(f => f()); unsub = []; ui.got = {}; S.events = []; S.docs = []; S.memos = [];
   ["events", "docs", "memos"].forEach(c => {
-    unsub.push(onSnapshot(collection(db, "rooms", code, c), { includeMetadataChanges: true }, snap => {
+    unsub.push(onSnapshot(c === "docs" ? query(collection(db, "rooms", code, c), where("done", "==", false)) : collection(db, "rooms", code, c), { includeMetadataChanges: true }, snap => {
       S[c] = snap.docs.map(d => { const o = Object.assign({}, d.data(), { id: d.id }); if (c === "docs") mergeItems(o); return o; });
       ui.got[c] = true; ui.failed = false; ui.cache = snap.metadata.fromCache; render(); setDot();
     }, err => { console.error("[업무 노트 위젯] 연결 실패", err); ui.failed = true; setDot(); render(); }));
