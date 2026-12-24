@@ -716,7 +716,7 @@ mark{background:var(--s-again);color:var(--s-again-ink);border-radius:3px;paddin
 <dialog id="ask" aria-labelledby="askT"></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script type="module" src="app.js?v=61"></script>
+<script type="module" src="app.js?v=62"></script>
 <style>.ti .tp{display:block;font-weight:500;font-size:13px;line-height:1.4;color:color-mix(in srgb,var(--ink) 74%,var(--muted));margin-bottom:1px}.ti .tn{display:block}.ti .tm{display:none;font-weight:400;font-size:13px;color:var(--muted);margin-left:9px}@container docs (min-width:900px){.sp .ti .tm{display:inline}.sp .meta{display:none!important}.sp .r1 .ti{align-self:center}}
 @container docs (max-width:899px){.row-main{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;align-items:end}.r1{display:contents}.r1 .ti,.row-main .meta{grid-column:1/-1}.r1 .st{grid-column:2;grid-row:3/6;align-self:end}.row-main>.due,.row-main>.pgs{grid-column:1;justify-self:start}}</style>
 <style>@media (min-width:1100px){.wide .two{grid-template-areas:"a a" "b c"}.wide .ta{flex-direction:row;align-items:flex-end;gap:12px}
@@ -784,5 +784,10 @@ mark{background:var(--s-again);color:var(--s-again-ink);border-radius:3px;paddin
 .ckl{flex:none;height:32px;padding:0 11px;border-radius:9px;border:1px solid var(--line);font-size:13px;font-weight:600;color:var(--muted);white-space:nowrap}.ckl:hover{border-color:var(--accent)}.ckl b{font-weight:600}.ckl[aria-pressed="true"]{border-color:transparent;background:var(--accent);color:var(--on-accent,#fff)}.ck-h .ckbar{flex:0 1 75px;min-width:20px}.ckhid{margin:0;padding:10px 12px;border-top:1px solid var(--line)}
 /* 휴대폰: 저장 단추를 화면 아래에 고정 */
 @media (max-width:619px){#sheet .acts{position:fixed;left:0;right:0;bottom:0;z-index:3;background:var(--paper);border-top:1px solid var(--line);padding:9px 16px calc(9px + env(safe-area-inset-bottom));box-shadow:0 -6px 18px rgba(30,40,80,.08)}#sheet .sheet-body{padding-bottom:calc(84px + env(safe-area-inset-bottom));scroll-padding-bottom:84px}.toast{width:max-content;max-width:calc(100vw - 32px)}html:has(#scrim:not([hidden])) .toast{bottom:calc(76px + env(safe-area-inset-bottom))}}</style>
+<style>/* 제출 서류 순서 바꾸기: 왼쪽 손잡이 */
+.ck li{position:relative;padding-left:27px}.ck .grip{position:absolute;left:2px;top:7px;width:24px;height:36px;display:grid;place-items:center;border-radius:8px;color:var(--muted);opacity:.55;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.grip svg{width:9px;height:15px}.ck .grip:hover,.ck .grip:focus-visible{opacity:1;background:var(--bg)}
+@media (hover:hover) and (pointer:fine){.ck li .nm{cursor:grab;user-select:none;-webkit-user-select:none}}
+.lifting,.lifting *{cursor:grabbing!important;user-select:none;-webkit-user-select:none}.lifting li{transition:transform .16s ease}.ck .lifting li.lift{z-index:1;transition:none;background:var(--paper);border-top-color:transparent;border-radius:10px;box-shadow:0 0 0 1.5px var(--accent),0 10px 26px rgba(20,26,46,.22)}.lift .grip{opacity:1;color:var(--accent)}
+@media (max-width:619px){.ck li{padding-left:32px}.ck .grip{left:0;width:32px;height:40px}}</style>
 </body>
 </html>

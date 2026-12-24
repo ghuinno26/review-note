@@ -473,7 +473,9 @@ function ckMs(r){return Object.keys(r).filter(k=>ckMemo(k)&&String(r[k]||"").tri
 function ckMText(r){return ckMs(r).map(x=>x.t).join(" / ")}
 /* 비목을 바꿀 때 이어 가는 것: 표시, 메모, 날짜 */
 function ckKeep(o){const q={};if(o)Object.keys(o).forEach(k=>{if(o[k]&&(ckMemo(k)||/^(s|d|d1|d2|d3)$/.test(k)))q[k]=o[k]});return q}
-function ckRows(d){const c=d.ck||{};return Object.keys(c).filter(k=>c[k]&&c[k].n&&!c[k].del).map(k=>Object.assign({},c[k],{id:k},c[k].x?{s:"no"}:{})).sort((x,y)=>(x.o||0)-(y.o||0))}
+/* 줄의 자리: 끌어서 옮긴 줄은 p, 아니면 비목에 정해진 순서 o. 옮긴 줄의 p만 저장하므로 둘이 서로 다른 줄을 옮겨도 둘 다 남는다 */
+const ckPos=r=>typeof r.p==="number"?r.p:(r.o||0);
+function ckRows(d){const c=d.ck||{};return Object.keys(c).filter(k=>c[k]&&c[k].n&&!c[k].del).map(k=>Object.assign({},c[k],{id:k},c[k].x?{s:"no"}:{})).sort((x,y)=>ckPos(x)-ckPos(y)||(x.o||0)-(y.o||0))}
 function ckCount(d){const r=ckRows(d).filter(i=>i.s!=="no");return {ok:r.filter(i=>i.s==="ok").length,re:r.filter(i=>i.s==="re").length,all:r.length}}
 function ckStd(cat,n){return (CKT[cat]||[]).some(x=>x[0]===String(n).trim())}      /* 그 비목의 기본 목록에 있는 서류인가 */
 function ckHint(cat,n){const t=(CKT[cat]||[]).find(x=>x[0]===n);return t&&t[1]||""}
@@ -491,7 +493,7 @@ function ckPut(d,id,p){                        /* 줄 하나의 일부만 저장
 function ckSetCat(d,cat){
   const old=ckRows(d),t0=old.find(x=>x.id==="top"),ck=ckTop(t0?{top:ckKeep(t0)}:{});
   CKT[cat].forEach((t,i)=>{ck["r"+i]=Object.assign({n:t[0],o:i},ckKeep(old.find(x=>x.n===t[0])))});
-  old.filter(x=>x.own&&!ckStd(cat,x.n)).forEach((x,i)=>{const r=Object.assign({},x,{o:100+i});delete r.id;delete r.x;ck[x.id]=r;if(x.n===CKTOP)delete ck.top});
+  old.filter(x=>x.own&&!ckStd(cat,x.n)).forEach((x,i)=>{const r=Object.assign({},x,{o:100+i});delete r.id;delete r.p;delete r.x;ck[x.id]=r;if(x.n===CKTOP)delete ck.top});
   /* 검토 사항에 넣어 둔 줄의 연결도 새 줄로 옮긴다 */
   const items=d.items.map(t=>{const o=t.ck&&old.find(x=>x.id===t.ck);if(!o)return t;const k=Object.keys(ck).find(k=>ck[k].n===o.n),n=Object.assign({},t);n.ck=k||null;return n});
   d.sp="";d.ck=ck;d.ckCat=cat;patch("docs",d.id,Object.assign({ck:ck,ckCat:cat},putArr(d,"items",items)));
@@ -547,7 +549,7 @@ function ckMemoOk(id,k){
   toast(!v?"메모를 비웠어요.":re?"메모를 등록하고 검토 사항에도 넣었어요.":"메모를 등록했어요.");
   const b=$("sheet").querySelector('.mb[data-id="'+id+'"]');if(b)b.focus();      /* 바로 엔터를 치면 다음 메모 */
 }
-function ckAdd(d,v){v=String(v||"").trim();if(!v)return;const o=ckRows(d).reduce((m,r)=>Math.max(m,r.o||0),0)+1;patch("docs",d.id,ckPut(d,"u"+uid(),{n:v.slice(0,60),o:o,own:true}));logDoc("edit",d)}
+function ckAdd(d,v){v=String(v||"").trim();if(!v)return;const o=ckRows(d).reduce((m,r)=>Math.max(m,ckPos(r)),0)+1;patch("docs",d.id,ckPut(d,"u"+uid(),{n:v.slice(0,60),o:o,own:true}));logDoc("edit",d)}
 function ckCats(cur){return '<div class="cats" role="group" aria-label="비목 고르기">'+Object.keys(CKT).map(k=>'<button type="button" data-act="ckcat" data-k="'+k+'" aria-pressed="'+(k===cur)+'">'+k+"</button>").join("")+"</div>"}
 /* 건명에 적힌 말로 비목을 짐작한다. 비목은 보통 건명 끝에 적으므로 가장 뒤에 나온 말을 따른다 */
 const CKW=[["특강비",["특강비","특강료","강사료"]],["강의비",["강의비","강의료"]],["식대비",["식대","식비"]],["다과비",["다과"]],["전문가활용비",["전문가활용","전문가 활용","자문비","자문료","심사비","심사료"]],["재료비",["재료비","재료 구입","재료구입"]],["교통비(용역)",["교통비","버스","차량 임차","차량임차"]],["참가비",["참가비","등록비"]],["외부용역비",["용역비","용역","설치비"]],["시상금지원비",["시상금","상금"]],["회의비",["회의비"]],["도서(검사)구입비",["도서구입","도서 구입","검사구입","검사 구입","심리검사","모의고사"]],["자격취득응시비",["응시비","응시료"]],["인쇄비",["인쇄비","인쇄물"]],["기타(운영비)",["운영비","홍보비","소모품","우편","임차료"]]];
@@ -560,15 +562,71 @@ function ckHtml(d){
   let h='<div class="ck"><div class="ck-h"><h4>제출 서류</h4><span class="cat">'+esc(d.ckCat)+'</span><button type="button" class="link" data-act="ckchg" aria-expanded="'+!!ui.ckChg+'">비목 바꾸기</button><button type="button" class="ghost cka" data-act="ckadd">+ 서류 추가</button>'+(ui.ckLeft||rest<ckRows(d).length?'<button type="button" class="ckl" data-act="ckleft" aria-pressed="'+ui.ckLeft+'">남은 것만 <b>'+rest+"</b></button>":"")+ckMeter(d)+"</div>"+(ui.ckChg?ckCats(d.ckCat):"")+"<ul>";
   const mk=dateMarks(d),inp=(r,k,lab,ph)=>'<input type="text" class="ckd'+(mk[r.id+":"+k]?" "+mk[r.id+":"+k]:"")+'" data-ckd="'+esc(r.id)+'" data-dk="'+k+'" value="'+esc(r[k]||"")+'" maxlength="30" placeholder="'+(ph||"날짜")+'" autocomplete="off" title="'+esc(r[k]||"서류에 적힌 "+lab+" 적기")+'" aria-label="'+esc(r.n)+" "+lab+'">';
   ckRows(d).forEach(r=>{const t=ckHint(d.ckCat,r.n),id=esc(r.id);
-    h+='<li data-key="ck-'+id+'" class="'+(r.s||"")+'"'+(off(r)?" hidden":"")+'><div class="ck-r'+(has3(r)?" r3":"")+'"><span class="nm">'+esc(r.n)+(r.own&&!ckStd(d.ckCat,r.n)?' <em class="own">추가</em>':"")+(t?"<small>"+esc(t)+"</small>":"")+'</span>'+(has3(r)?'<span class="ckd3">'+D3.map(k=>'<label data-key="'+id+"-"+k[0]+'">'+inp(r,k[0],k[1]+"일",k[1])+'<span aria-hidden="true">'+k[1]+"</span></label>").join("")+"</span>":inp(r,"d","날짜"))+'<span class="s3" role="group" aria-label="'+esc(r.n)+' 상태">'+
+    h+='<li data-key="ck-'+id+'" class="'+(r.s||"")+'"'+(off(r)?" hidden":"")+'><button type="button" class="grip" data-id="'+id+'" title="끌어서 순서 바꾸기" aria-label="'+esc(r.n)+' 순서 바꾸기. 끌거나 위아래 화살표 키로 옮겨요">'+GRIPIC+'</button><div class="ck-r'+(has3(r)?" r3":"")+'"><span class="nm">'+esc(r.n)+(r.own&&!ckStd(d.ckCat,r.n)?' <em class="own">추가</em>':"")+(t?"<small>"+esc(t)+"</small>":"")+'</span>'+(has3(r)?'<span class="ckd3">'+D3.map(k=>'<label data-key="'+id+"-"+k[0]+'">'+inp(r,k[0],k[1]+"일",k[1])+'<span aria-hidden="true">'+k[1]+"</span></label>").join("")+"</span>":inp(r,"d","날짜"))+'<span class="s3" role="group" aria-label="'+esc(r.n)+' 상태">'+
       ["ok","re"].map(k=>'<button type="button" class="'+k+'" data-act="cks" data-id="'+id+'" data-k="'+k+'" aria-pressed="'+(r.s===k)+'">'+CKS[k]+"</button>").join("")+
       '</span><button type="button" class="mb'+(ckMs(r).length?" has":"")+'" data-act="ckm" data-id="'+id+'" title="메모 더하기" aria-label="'+esc(r.n)+' 메모 더하기">'+MEMOIC+'</button><button type="button" class="x" data-act="ckx" data-id="'+id+'" aria-pressed="'+(r.s==="no")+'" title="'+(r.s==="no"?"다시 살리기":"해당 없음 (취소선 긋기)")+'" aria-label="'+esc(r.n)+(r.s==="no"?" 다시 살리기":" 취소선 긋기")+'">'+(r.s==="no"?BACKIC:XICON)+"</button></div>"+
       ckMemos(r)+(r.own&&r.s==="no"?'<button type="button" class="link ckdel" data-act="ckdel" data-id="'+id+'">직접 추가한 서류예요. 목록에서 완전히 지우기</button>':"")+"</li>"});
   return h+"</ul>"+(hid?'<p class="hint ckhid">확인한 서류 '+hid+"개는 숨겼어요."+(rest?"":" 남은 서류가 없어요.")+' <button type="button" class="link" data-act="ckleft">모두 보기</button></p>':"")+(left?'<div class="ck-all"><button type="button" class="ghost" data-act="ckall">'+(left===ckRows(d).length?"서류 ":"남은 서류 ")+left+"개 모두 확인</button></div>":"")+'<form class="ck-f" id="ckForm" autocomplete="off"><input type="text" id="ckNew" maxlength="60" placeholder="더 필요한 증빙서류 이름 적기" aria-label="추가할 서류 이름"><button type="submit" class="ghost">추가</button>'+
     (n?'<button type="button" class="ghost send" data-act="cksend">재검토 '+n+"건 검토 사항에 넣기</button>":"")+"</form></div>";
 }
+const GRIPIC='<svg viewBox="0 0 10 16" fill="currentColor" aria-hidden="true"><circle cx="2.5" cy="3" r="1.3"/><circle cx="7.5" cy="3" r="1.3"/><circle cx="2.5" cy="8" r="1.3"/><circle cx="7.5" cy="8" r="1.3"/><circle cx="2.5" cy="13" r="1.3"/><circle cx="7.5" cy="13" r="1.3"/></svg>';
 const BACKIC='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5h6.5a3.5 3.5 0 0 1 0 7H6M5.5 4 3 6.5 5.5 9"/></svg>';
 const MEMOIC='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3h11v7.5L10 13.5H2.5zM5 6h6M5 8.8h3.5"/></svg>';
+
+/* ---------- 제출 서류 순서 바꾸기 ----------
+   왼쪽 점(손잡이)을 끌거나, 마우스는 서류 이름을 끌어도 된다. 손잡이에 초점이 있으면 위아래 화살표로 한 칸씩.
+   이 서류에만 적용되고, 비목을 바꾸면 그 비목의 기본 순서로 돌아간다. 순서만 바꾼 것은 내용 수정이 아니므로 '수정'으로 남기지 않는다(mark를 거치지 않음) */
+let ckDrag=null;
+function ckMoveTo(d,id,prev,next){             /* prev 바로 뒤, 없으면 next 바로 앞 */
+  const all=ckRows(d),me=all.find(r=>r.id===id),l=all.filter(r=>r.id!==id),i=prev?l.findIndex(r=>r.id===prev)+1:Math.max(0,l.findIndex(r=>r.id===next));
+  if(!me||all.indexOf(me)===i)return false;
+  const x=i>0?ckPos(l[i-1]):null,y=i<l.length?ckPos(l[i]):null;let set=[[id,x===null?y-1:y===null?x+1:(x+y)/2]];
+  if(x!==null&&y!==null&&y-x<1e-6){l.splice(i,0,me);set=l.map((r,n)=>[r.id,n])}      /* 사이가 너무 좁으면 전체에 번호를 새로 매긴다 */
+  const did=d.id,old=set.map(s=>[s[0],typeof ((d.ck||{})[s[0]]||{}).p==="number"?d.ck[s[0]].p:null]);
+  const put=(n,l)=>{const q={};l.forEach(s=>Object.assign(q,ckPut(n,s[0],{p:s[1]})));flush(did);save("docs",did,q);renderAll()};
+  put(d,set);toast("'"+me.n+"' 순서를 옮겼어요.",()=>{const n=docOf(did);if(n)put(n,old)});return true;
+}
+const ckLis=ul=>[...ul.children].filter(n=>!n.hidden),ckLid=n=>n?n.dataset.key.slice(3):"";
+function ckLift(k){                            /* 끌기 시작 */
+  k.li=[...$("sheet").querySelectorAll(".ck li")].find(n=>ckLid(n)===k.id);if(!k.li){ckDrag=null;return false}
+  const ul=k.li.parentElement;let s=ul;while(s&&s!==document.body&&!(/auto|scroll/.test(getComputedStyle(s).overflowY)&&s.scrollHeight>s.clientHeight))s=s.parentElement;
+  k.sc=s===document.body?null:s;k.s0=k.sc?k.sc.scrollTop:0;k.rows=ckLis(ul).map(n=>({n:n,t:n.offsetTop,h:n.offsetHeight}));k.i=k.to=k.rows.findIndex(x=>x.n===k.li);k.on=true;
+  ul.classList.add("lifting");k.li.classList.add("lift");try{$("sheet").setPointerCapture(k.pid)}catch(e){}
+  const step=()=>{if(ckDrag!==k)return;                    /* 위아래 끝에 가까이 가면 저절로 스크롤 */
+    if(k.sc){const b=k.sc.getBoundingClientRect(),u=ul.getBoundingClientRect(),ac=$("sheet").querySelector(".acts"),bot=ac&&getComputedStyle(ac).position==="fixed"?Math.min(b.bottom,ac.getBoundingClientRect().top):b.bottom,hd=$("sheet").querySelector(".ck-h").getBoundingClientRect(),top=Math.max(b.top,Math.min(hd.bottom,b.top+110));
+      const up=top+36-k.y,dn=k.y-(bot-36),v=up>0&&u.top<top?-Math.min(9,1+up/5):dn>0&&u.bottom>bot?Math.min(9,1+dn/5):0;
+      if(v){const p=k.sc.scrollTop;k.sc.scrollTop=p+v;if(k.sc.scrollTop!==p)ckPlace(k)}}
+    k.raf=requestAnimationFrame(step)};
+  k.raf=requestAnimationFrame(step);return true;
+}
+function ckPlace(k){                           /* 끄는 줄은 손을 따라가고, 지나친 줄은 자리를 비켜 준다 */
+  const me=k.rows[k.i],z=k.rows[k.rows.length-1],dy=Math.max(k.rows[0].t-me.t,Math.min(z.t+z.h-me.t-me.h,k.y-k.y0+(k.sc?k.sc.scrollTop-k.s0:0))),top=me.t+dy,bot=top+me.h;k.to=k.i;
+  k.li.style.transform="translateY("+dy+"px)";
+  k.rows.forEach((x,j)=>{if(j===k.i)return;const mid=x.t+x.h/2,s=j>k.i&&bot>mid?-me.h:j<k.i&&top<mid?me.h:0;if(s<0)k.to=Math.max(k.to,j);if(s>0)k.to=Math.min(k.to,j);x.n.style.transform=s?"translateY("+s+"px)":""});
+}
+function ckDrop(ok){
+  const k=ckDrag;if(!k)return;ckDrag=null;cancelAnimationFrame(k.raf);if(!k.on)return;
+  const stop=e=>{e.stopPropagation();e.preventDefault()};document.addEventListener("click",stop,true);setTimeout(()=>document.removeEventListener("click",stop,true),50);      /* 서류 창 밖에서 손을 떼도 창이 닫히지 않게 */
+  const d=docOf(ui.open),l=k.rows.filter((x,j)=>j!==k.i),done=ok&&d&&d.id===k.doc&&k.to!==k.i&&ckMoveTo(d,k.id,ckLid((l[k.to-1]||{}).n),ckLid((l[k.to]||{}).n));
+  if(done)return;if(k.dirty){renderAll();return}
+  k.rows.forEach(x=>{x.n.style.transform=""});k.li.classList.remove("lift");k.li.parentElement.classList.remove("lifting");
+}
+document.addEventListener("pointerdown",e=>{
+  if(ckDrag||e.button||!e.isPrimary)return;const g=e.target.closest(".ck .grip")||(e.pointerType==="mouse"&&e.target.closest(".ck li .nm"));
+  if(g)ckDrag={id:ckLid(g.closest("li")),doc:ui.open,pid:e.pointerId,y0:e.clientY,y:e.clientY,on:false};
+});
+document.addEventListener("pointermove",e=>{
+  const k=ckDrag;if(!k||e.pointerId!==k.pid)return;if(e.pointerType==="mouse"&&!(e.buttons&1)){ckDrop(false);return}
+  k.y=e.clientY;if(!k.on&&(Math.abs(k.y-k.y0)<5||!ckLift(k)))return;ckPlace(k);
+});
+document.addEventListener("pointerup",e=>{if(ckDrag&&e.pointerId===ckDrag.pid)ckDrop(true)});
+document.addEventListener("pointercancel",e=>{if(ckDrag&&e.pointerId===ckDrag.pid)ckDrop(false)});
+window.addEventListener("keydown",e=>{
+  if(ckDrag&&ckDrag.on){if(e.key==="Escape"){e.preventDefault();e.stopImmediatePropagation();ckDrop(false)}return}
+  const g=(e.key==="ArrowUp"||e.key==="ArrowDown")&&e.target.closest&&e.target.closest(".ck .grip");if(!g||e.isComposing)return;e.preventDefault();
+  const li=g.closest("li"),l=ckLis(li.parentElement),i=l.indexOf(li),to=i+(e.key==="ArrowUp"?-1:1),d=docOf(ui.open);if(!d||to<0||to>=l.length)return;
+  const m=l.filter(n=>n!==li),id=ckLid(li);if(ckMoveTo(d,id,ckLid(m[to-1]),ckLid(m[to]))){const n=[...$("sheet").querySelectorAll(".grip")].find(n=>n.dataset.id===id);if(n){n.focus();n.scrollIntoView({block:"nearest"})}}
+},true);
 
 /* ---------- 서류 날짜 ----------
    지출결의서와 검수조서는 발의·납품·검수일을 따로 적는다(d1·d2·d3). 작성일은 쓰지 않는다(예전에 적어 둔 값 d는 저장소에만 남아 있고 화면·비교·검색·내보내기에는 나오지 않는다).
@@ -681,6 +739,7 @@ function morph(a,b,act){
   if(kids[i]!==act)morph(kids[i],box,act);
 }
 function renderSheet(remote){
+  if(ckDrag&&ckDrag.on){ckDrag.dirty=true;return}      /* 순서를 끌어 옮기는 중에는 손을 뗀 뒤에 다시 그린다 */
   const d=docOf(ui.open);
   if(!d){if(ui.open&&!loaded("docs"))return;ui.open=null;sheetFor=null;$("scrim").hidden=true;document.documentElement.style.overflow=panelOn()||ui.big?"hidden":"";return}
   const same=sheetFor===d.id,keep={},body0=$("sheet").querySelector(".sheet-body"),top0=same&&body0?body0.scrollTop:0,tb0=same&&$("sheet").querySelector(".tb"),topB=tb0?tb0.scrollTop:0;
