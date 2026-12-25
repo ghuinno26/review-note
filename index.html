@@ -191,6 +191,7 @@ window.__look={P:P,F:F,cur:look,apply:apply};
   </div>
   <p class="or" id="gateOld" hidden>이 기기에서 쓰던 내용은 들어간 뒤 팀 게시판으로 자동으로 옮겨져요.</p>
 </section>
+<div class="bar" id="bootBar" role="status" hidden></div>
 <div class="bar bad" id="failBar" hidden>저장소에 연결하지 못했어요. 인터넷 연결을 확인한 뒤 새로고침해 주세요.</div>
 <div class="bar ver" id="verBar" role="status" hidden><span>새 버전이 나왔어요. 새로고침하면 바뀐 기능을 쓸 수 있어요.</span><button type="button" class="btn" data-act="reload">새로고침</button></div>
 <form class="bar" id="nameBar" autocomplete="off" hidden>
@@ -718,7 +719,15 @@ mark{background:var(--s-again);color:var(--s-again-ink);border-radius:3px;paddin
 <dialog id="ask" aria-labelledby="askT"></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script type="module" src="app.js?v=69"></script>
+<script type="module" src="app.js?v=70"></script>
+<script>
+/* 프로그램(app.js)이나 저장소 라이브러리를 못 불러오면 빈 화면만 남는다. 그때 무슨 일인지 알려 준다 */
+(function(){var s=document.querySelector('script[type="module"]'),b=document.getElementById("bootBar");
+function say(t,bad){if(window.__up||!b)return;b.textContent=t;b.className="bar"+(bad?" bad":"");b.hidden=false}
+if(s)s.addEventListener("error",function(){say("업무 노트를 불러오지 못했어요. 인터넷 연결을 확인한 뒤 새로고침해 주세요.",true)});
+setTimeout(function(){say("불러오는 데 시간이 걸리고 있어요. 계속 이러면 인터넷 연결을 확인하고 새로고침해 주세요.")},8000);
+})();
+</script>
 <style>.ti .tp{display:block;font-weight:500;font-size:13px;line-height:1.4;color:color-mix(in srgb,var(--ink) 74%,var(--muted));margin-bottom:1px}.ti .tn{display:block}.ti .tm{display:none;font-weight:400;font-size:13px;color:var(--muted);margin-left:9px}@container docs (min-width:900px){.sp .ti .tm{display:inline}.sp .meta{display:none!important}.sp .r1 .ti{align-self:center}}
 @container docs (max-width:899px){.row-main{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;align-items:end}.r1{display:contents}.r1 .ti,.row-main .meta{grid-column:1/-1}.r1 .st{grid-column:2;grid-row:3/6;align-self:end}.row-main>.due,.row-main>.pgs{grid-column:1;justify-self:start}}</style>
 <style>@media (min-width:1100px){.wide .two{grid-template-areas:"a a" "b c"}.wide .ta{flex-direction:row;align-items:flex-end;gap:12px}
@@ -809,7 +818,7 @@ mark{background:var(--s-again);color:var(--s-again-ink);border-radius:3px;paddin
 .btt{display:none;min-width:0;flex:1 1 0;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.btt b{font-weight:700;margin-right:4px}.band.down .btt{display:block}.band.down #sheetType{display:none}.band .bt{flex:1 1 auto}
 .dpick button small{margin-left:6px;font-size:11.5px;color:var(--muted)}
 /* 휴대폰: 검색 결과는 화면 폭으로, 이름이 글자 중간에서 끊기지 않게, 완료 보관 줄 사이 띄우기 */
-.meta{word-break:keep-all}
+.meta{word-break:keep-all;overflow-wrap:anywhere}.fst{flex-wrap:wrap}.cal-sum b,.cal-sum em{white-space:nowrap;flex:none}.cal-sum span{min-width:0}
 @media (max-width:619px){.tq-res{right:auto;width:calc(100vw - 32px)}.arch li{padding:7px 0}#sheet .acts:has(.ret) .lng{display:none}#sheet .acts{flex-wrap:nowrap;gap:6px}#sheet .acts-main{flex-wrap:nowrap}#sheet .acts .btn,#sheet .acts .ghost{white-space:nowrap;padding-left:14px;padding-right:14px}.band.down .bt{flex-wrap:nowrap}}</style>
 <style>/* 넓은 창: 왼쪽 칸이 길어져도 저장·반송 단추는 늘 보이게 */
 @media (min-width:1000px){.wide .tb{padding-bottom:0;scroll-padding-bottom:68px}.wide .tb .acts{position:sticky;bottom:0;z-index:2;background:var(--paper);padding:10px 0 6px;margin-bottom:0}}

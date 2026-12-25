@@ -174,7 +174,7 @@ function connect(){
   unsub.push(onSnapshot(query(docsCol(),where("done","==",false)),{includeMetadataChanges:true},snap=>{
     const first=!meta.docs;take("open",snap);meta.docs=snap.metadata;failed=null;setSync();
     if(first)renderAll(true);else renderSoon();autoBackup();
-    if(first){tabIntoView();if(DEEP){const id=DEEP,go=()=>{const d=docOf(id);if(d&&!ui.open){ui.tab=d.type;ui.arch=!!d.done;renderTabs();renderList();tabIntoView();openDoc(d.id,false)}};DEEP="";if(docOf(id))go();else needDone(go)}}
+    if(first){strayCheck();tabIntoView();if(DEEP){const id=DEEP,go=()=>{const d=docOf(id);if(d&&!ui.open){ui.tab=d.type;ui.arch=!!d.done;renderTabs();renderList();tabIntoView();openDoc(d.id,false)}};DEEP="";if(docOf(id))go();else needDone(go)}}
   },bad));
 }
 /* ---------- 진행 중 서류는 바로, 완료 보관은 필요할 때 ----------
@@ -207,6 +207,16 @@ function needDone(fn){
     const first=!raw.done;take("done",snap);meta.done=snap.metadata;setSync();renderSoon();if(first)raw.q.splice(0).forEach(f=>f());
   },err=>{console.error("[업무 노트] 완료 보관 불러오기 실패",err);raw.sub=false;raw.fail=true;raw.q=[];renderSoon()}));
   return false;
+}
+/* 안전장치: 서류는 done 칸이 참/거짓일 때만 두 목록(진행 중·완료) 가운데 하나에 잡힌다. 다른 프로그램이 done 없이 넣은 서류는 어디에도 안 보이게 되므로,
+   들어올 때 건수를 견줘 보고 모자라면 그런 서류를 찾아 done을 채워 준다(없던 것은 진행 중으로). 평소에는 건수 세 번만 묻고 끝난다 */
+function strayCheck(){
+  const room=ui.room,n=q=>getCountFromServer(q).then(s=>s.data().count);
+  Promise.all([n(docsCol()),n(query(docsCol(),where("done","==",false))),n(query(docsCol(),where("done","==",true)))]).then(c=>{
+    if(room!==ui.room||c[0]<=c[1]+c[2])return;
+    return getDocs(docsCol()).then(s=>{if(room!==ui.room)return;
+      s.docs.forEach(x=>{const v=x.data().done;if(typeof v!=="boolean")track(updateDoc(refOf("docs",x.id),{done:!!v,ut:serverTimestamp()})).catch(werr)})});
+  }).catch(()=>{});
 }
 /* 완료 보관을 아직 안 불러왔을 때 단추에 적을 건수: 서버에 건수만 묻는다 */
 let cntT=0;
@@ -1266,8 +1276,8 @@ function searchHtml(){
   return h;
 }
 /* 위쪽 검색칸: 누르지 않아도 바로 적고, 적는 대로 아래에 결과가 펼쳐진다 */
-function renderTopRes(){const r=$("topRes"),on=!!ui.q.trim();if(on&&!raw.done&&!raw.sub&&!raw.fail)needDone(()=>{if(!$("topRes").hidden)renderTopRes()});r.hidden=!on;$("topQ").setAttribute("aria-expanded",String(on));if(on)r.innerHTML=searchHtml()}
-function closeTopRes(clear){$("topRes").hidden=true;$("topQ").setAttribute("aria-expanded","false");if(clear){ui.q="";$("topQ").value=""}}
+function renderTopRes(){const r=$("topRes"),on=!!ui.q.trim();if(on&&!raw.done&&!raw.sub&&!raw.fail)needDone(()=>{if(!$("topRes").hidden)renderTopRes()});r.hidden=!on;if(on)r.innerHTML=searchHtml()}
+function closeTopRes(clear){$("topRes").hidden=true;if(clear){ui.q="";$("topQ").value=""}}
 function searchShell(){
   return '<div class="band neutral"><span>검색</span><button type="button" data-act="pclose" aria-label="닫기">'+XICON+'</button></div>'+
     '<div class="srbar"><input id="srInput" type="search" enterkeyhint="search" autocomplete="off" placeholder="찾을 말 적기" aria-label="찾을 말" maxlength="60" value="'+esc(ui.q)+'"></div>'+
@@ -1832,6 +1842,7 @@ try{
 }catch(e){console.error("[검토노트] 시작 실패",e);failed=e}
 const OLD=oldRooms();
 const first=readCode(lsGet(TEAM));
+window.__up=1;{const b=$("bootBar");if(b)b.hidden=true}      /* 프로그램이 떴다: 불러오기 안내를 치운다 (index.html 맨 아래) */
 if(first)enter(first);else showGate();
 try{const m=sessionStorage.getItem(KEY+"-say");if(m){sessionStorage.removeItem(KEY+"-say");toast(m)}}catch(e){}
 syncClock();
