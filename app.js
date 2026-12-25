@@ -56,7 +56,8 @@ function setH(el,h){if(el.__h===h)return;keepFocus(el,()=>{el.innerHTML=h});el._
 let press=false,pressT=0;const held=new Map();
 function whenUp(key,fn){if(press)held.set(key,fn);else fn()}
 function release(){clearTimeout(pressT);if(!press)return;press=false;const l=[...held.values()];held.clear();l.forEach(f=>f())}
-document.addEventListener("pointerdown",()=>{press=true;clearTimeout(pressT);pressT=setTimeout(release,4000)},true);
+let downOn=null;      /* 누르기 시작한 곳: 창 바깥을 눌러 닫을 때 쓴다 */
+document.addEventListener("pointerdown",e=>{downOn=e.target;press=true;clearTimeout(pressT);pressT=setTimeout(release,4000)},true);
 ["pointerup","pointercancel"].forEach(n=>document.addEventListener(n,e=>{clearTimeout(pressT);pressT=setTimeout(release,e.pointerType==="mouse"?20:80)},true));
 document.addEventListener("pointermove",e=>{if(press&&e.pointerType==="mouse"&&!e.buttons)release()},{passive:true});
 
@@ -1542,11 +1543,21 @@ function copyLink(){
   try{navigator.clipboard.writeText(url).then(ok,no)}catch(e){no()}
 }
 
+/* 서류 창 바깥을 눌렀을 때: 닫는 단추를 잠깐 밝혀 주고, 이 기기에서 처음이면 말로도 알려 준다 */
+let nudgeT=null;
+function outHint(){
+  const b=$("sheet").querySelector(".acts .save");
+  if(b){b.classList.remove("nudge");void b.offsetWidth;b.classList.add("nudge");clearTimeout(nudgeT);nudgeT=setTimeout(()=>{const n=$("sheet").querySelector(".save.nudge");if(n)n.classList.remove("nudge")},900)}
+  if($("toast").hidden&&!lsGet(KEY+"-outhint")){lsSet(KEY+"-outhint","1");toast("서류 창은 바깥을 눌러도 닫히지 않아요. '저장하고 닫기'나 Esc로 닫아 주세요.")}
+}
+
 /* ---------- 동작 ---------- */
 document.addEventListener("click",e=>{
-  if(e.target===$("scrim")){closeDoc();return}
-  if(e.target===$("pscrim")){closePanel();return}
-  if(e.target===$("bscrim")){closeBig();return}
+  /* 어두운 바깥을 눌러 닫기는 누르기 시작한 곳도 바깥일 때만 친다. 칸 안에서 글자를 끌어 고르다 밖에서 손을 떼면 click이 바깥에 떨어져 창이 닫혔다.
+     서류 창은 적는 중에 잘못 닫히지 않게 바깥을 눌러도 닫지 않고, 닫는 단추만 알려 준다 */
+  if(e.target===$("scrim")){if(downOn===e.target)outHint();return}
+  if(e.target===$("pscrim")){if(downOn===e.target)closePanel();return}
+  if(e.target===$("bscrim")){if(downOn===e.target)closeBig();return}
   const b=e.target.closest("[data-act]");if(!b)return;
   const act=b.dataset.act,id=b.dataset.id;let d,ev,x;
   switch(act){
@@ -1774,7 +1785,8 @@ document.addEventListener("keydown",e=>{
   if(e.key==="/"&&ui.room&&!ui.open&&!ui.big&&!panelOn()&&!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)){e.preventDefault();$("topQ").focus();$("topQ").select();return}
   if(e.key==="Escape"&&ui.evEd&&e.target.closest&&e.target.closest(".evf")){const k=ui.evEd.id;ui.evEd=null;e.target.blur();renderDay();evFocus(k);return}
   if($("ask").open)return;      /* 물어보는 창은 Esc로 그 창만 닫힌다 */
-  if(e.key!=="Escape")return;if(e.target.id==="listQ"){if(ui.lq){ui.lq="";ui.pg=1;renderList();if(ui.tab===MEMO)renderMemos(true)}else e.target.blur();return}
+  if(e.key!=="Escape"||e.isComposing)return;      /* 한글을 조합하는 중의 Esc는 글자만 취소하고 창은 닫지 않는다 */
+  if(e.target.id==="listQ"){if(ui.lq){ui.lq="";ui.pg=1;renderList();if(ui.tab===MEMO)renderMemos(true)}else e.target.blur();return}
   if(e.target.id==="topQ"||!$("topRes").hidden){closeTopRes(e.target.id==="topQ"&&$("topRes").hidden);if(e.target.id==="topQ"&&!ui.q)e.target.blur();return}
   if(ui.open)closeDoc();else if(panelOn())closePanel();else if(ui.big)closeBig()});
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")flushAll()});

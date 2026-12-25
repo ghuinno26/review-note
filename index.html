@@ -719,7 +719,7 @@ mark{background:var(--s-again);color:var(--s-again-ink);border-radius:3px;paddin
 <dialog id="ask" aria-labelledby="askT"></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script type="module" src="app.js?v=70"></script>
+<script type="module" src="app.js?v=71"></script>
 <script>
 /* 프로그램(app.js)이나 저장소 라이브러리를 못 불러오면 빈 화면만 남는다. 그때 무슨 일인지 알려 준다 */
 (function(){var s=document.querySelector('script[type="module"]'),b=document.getElementById("bootBar");
@@ -818,6 +818,7 @@ setTimeout(function(){say("불러오는 데 시간이 걸리고 있어요. 계�
 .btt{display:none;min-width:0;flex:1 1 0;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.btt b{font-weight:700;margin-right:4px}.band.down .btt{display:block}.band.down #sheetType{display:none}.band .bt{flex:1 1 auto}
 .dpick button small{margin-left:6px;font-size:11.5px;color:var(--muted)}
 /* 휴대폰: 검색 결과는 화면 폭으로, 이름이 글자 중간에서 끊기지 않게, 완료 보관 줄 사이 띄우기 */
+@keyframes nudge{0%,100%{box-shadow:0 0 0 0 transparent}35%{box-shadow:0 0 0 7px color-mix(in srgb,var(--accent) 38%,transparent)}}.save.nudge{animation:nudge .8s ease-out}@media (prefers-reduced-motion:reduce){.save.nudge{animation:none;outline:3px solid var(--accent);outline-offset:2px}}
 .meta{word-break:keep-all;overflow-wrap:anywhere}.fst{flex-wrap:wrap}.cal-sum b,.cal-sum em{white-space:nowrap;flex:none}.cal-sum span{min-width:0}
 @media (max-width:619px){.tq-res{right:auto;width:calc(100vw - 32px)}.arch li{padding:7px 0}#sheet .acts:has(.ret) .lng{display:none}#sheet .acts{flex-wrap:nowrap;gap:6px}#sheet .acts-main{flex-wrap:nowrap}#sheet .acts .btn,#sheet .acts .ghost{white-space:nowrap;padding-left:14px;padding-right:14px}.band.down .bt{flex-wrap:nowrap}}</style>
 <style>/* 넓은 창: 왼쪽 칸이 길어져도 저장·반송 단추는 늘 보이게 */
