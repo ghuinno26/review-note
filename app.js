@@ -1854,6 +1854,41 @@ try{
 }catch(e){console.error("[검토노트] 시작 실패",e);failed=e}
 const OLD=oldRooms();
 const first=readCode(lsGet(TEAM));
+/* ---------- 뒤로 가기: 창이 떠 있으면 사이트를 나가지 않고 맨 위 창 하나만 닫는다 ----------
+   창이 뜰 때마다 방문 기록에 한 칸을 넣고(state.ov = 떠 있는 창 수), 단추나 Esc로 닫으면 그 칸을 도로 뺀다.
+   창을 여닫는 곳이 많아서 일일이 고치지 않고, 창이 보이고 사라지는 것을 지켜보다가 맞춘다 */
+const OVS=["dock","bscrim","pscrim","scrim"];
+let ovTo=-1,ovT=0;      /* ovTo: 우리가 스스로 되돌아가는 중일 때 도착할 칸 (-1이면 아님) */
+function ovs(){return OVS.filter(k=>!$(k).hidden).length+($("ask").open?1:0)}
+function ovAt(){return (history.state&&+history.state.ov)||0}
+function ovClose(){
+  const n=ovs();
+  if($("ask").open)$("ask").close();else if(!$("scrim").hidden)closeDoc();else if(!$("pscrim").hidden)closePanel();else if(!$("bscrim").hidden)closeBig();
+  else{$("dock").hidden=true;document.body.classList.remove("docked")}
+  return ovs()<n;      /* 건명이 비어 닫히지 않은 때는 거짓 */
+}
+/* 몇 칸 뒤로(go)가 아니라 정해진 자리로 간다. 사용자가 막 누른 뒤로 가기와 겹쳐도 지나쳐서 사이트를 나가는 일이 없다. 이 기능이 없는 예전 브라우저만 go를 쓴다 */
+function ovGo(k){
+  const v=window.navigation,e=v&&v.currentEntry&&v.entries()[v.currentEntry.index-k];
+  if(e){const r=v.traverseTo(e.key);[r.committed,r.finished].forEach(p=>p.catch(()=>{}))}else history.go(-k);
+}
+function ovSync(){
+  if(ovTo>=0)return;const n=ovs(),at=ovAt();clearTimeout(ovT);
+  if(n>at){try{history.scrollRestoration="manual";for(let i=at+1;i<=n;i++)history.pushState({ov:i},"")}catch(e){}}      /* manual: 닫을 때 목록이 예전 자리로 튀지 않게 */
+  else if(n<at)ovT=setTimeout(()=>{      /* 잠깐 기다렸다 뺀다: 닫자마자 다른 서류를 열거나 뒤로 가기가 막 들어온 때와 엇갈리지 않게 */
+    const m=ovs(),h=ovAt();if(ovTo>=0)return;if(m>=h){ovSync();return}
+    ovTo=m;ovGo(h-m);ovT=setTimeout(()=>{ovTo=-1;ovSync()},1500)},60);
+  else if(!n)ovT=setTimeout(()=>{if(!ovAt()&&!ovs())history.scrollRestoration="auto"},300);
+}
+window.addEventListener("popstate",()=>{
+  const at=ovAt();
+  if(ovTo>=0){if(at>ovTo)return;ovTo=-1}      /* 우리가 간 것: 그사이 새로 연 창은 닫지 않는다 */
+  else while(ovs()>at&&ovClose());
+  ovSync();
+});
+{const m=new MutationObserver(ovSync);OVS.forEach(k=>m.observe($(k),{attributes:true,attributeFilter:["hidden"]}));m.observe($("ask"),{attributes:true,attributeFilter:["open"]})}
+if(ovAt())ovSync();      /* 창을 띄운 채 새로고침했으면 남은 칸을 뺀다 */
+
 window.__up=1;{const b=$("bootBar");if(b)b.hidden=true}      /* 프로그램이 떴다: 불러오기 안내를 치운다 (index.html 맨 아래) */
 if(first)enter(first);else showGate();
 try{const m=sessionStorage.getItem(KEY+"-say");if(m){sessionStorage.removeItem(KEY+"-say");toast(m)}}catch(e){}
