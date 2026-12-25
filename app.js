@@ -805,8 +805,8 @@ function sendHtml(){return ui.send?'<div class="sendbox"><div class="sh"><b>부�
 function deptParts(){const v=$("fDept").value,i=v.lastIndexOf(",");return {head:i<0?"":v.slice(0,i),last:v.slice(i+1).trim()}}
 /* 같은 프로그램의 지난 서류에 적은 부서를 먼저 권한다 */
 function deptRec(d){
-  if(!d)return "";const p=flat(splitTitle(d.title)[0]);if(p.length<6)return "";
-  const o=S.docs.filter(x=>x.id!==d.id&&x.dept&&flat(splitTitle(x.title)[0])===p).sort((x,y)=>(y.date||"").localeCompare(x.date||"")||(y.ts||0)-(x.ts||0))[0];return o?o.dept:"";
+  if(!d)return "";const p=splitTitle(d.title)[0]?progKey(d):"";if(p.length<6)return "";
+  const o=S.docs.filter(x=>x.id!==d.id&&x.dept&&progKey(x)===p).sort((x,y)=>(y.date||"").localeCompare(x.date||"")||(y.ts||0)-(x.ts||0))[0];return o?o.dept:"";
 }
 /* 새 서류를 자판만으로: 부서에서 엔터를 치면 비목 추천(없으면 비목 목록), 지출결의서가 아니면 검토 사항으로 */
 function nextField(){const d=docOf(ui.open),n=d&&d.type==="exp"&&!d.ckCat?$("sheet").querySelector(".ck-rec .btn")||$("sheet").querySelector(".cats button"):$("sheet").querySelector(".ckd")||$("add-first");if(n)n.focus()}
@@ -910,7 +910,7 @@ function fit(t){t.style.height="auto";t.style.height=(t.scrollHeight+t.offsetHei
 function fitAll(){const l=[...$("sheet").querySelectorAll("textarea")];l.forEach(t=>{t.style.height="auto"});const n=l.map(t=>t.scrollHeight+t.offsetHeight-t.clientHeight);l.forEach((t,i)=>{t.style.height=n[i]+"px"})}
 function edby(i){return i.eby&&i.eby!==i.by?'<small class="edby">'+esc(i.eby)+" 수정"+(i.eat?" "+stampText(i.eat):"")+"</small>":""}
 /* 같은 프로그램으로 진행 중인 다른 서류를 건명 아래에 보여 주고 바로 열게 한다 */
-const progKey=d=>flat(splitTitle(d.title)[0]||d.program);
+const progKey=d=>flat(splitTitle(d.title)[0]||d.program).replace(/^\d{4}(학년도|년도|년)?/,"").replace(/^(전문대학)?혁신지원사업/,"");      /* 앞에 붙인 '2026학년도 혁신지원사업'은 있든 없든 같은 프로그램으로 본다 */
 function sibHtml(d){
   const k=ui.isNew||d.done?"":progKey(d);if(k.length<6)return "";
   const l=S.docs.filter(o=>o.id!==d.id&&!o.done&&progKey(o)===k);if(!l.length)return "";
