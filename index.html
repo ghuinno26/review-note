@@ -609,7 +609,6 @@ body.docked .toast{bottom:calc(var(--dh,346px) + 8px)}
     <div class="dock-row"><span class="dock-lab" id="penLab">고정 표시</span><div class="opts" id="penOpts" role="group" aria-labelledby="penLab"></div></div>
     <form class="dock-row" id="nameForm2" autocomplete="off"><label class="dock-lab" for="nameInput2">이름</label><input id="nameInput2" type="text" maxlength="12" placeholder="항목에 표시할 이름"><button class="fo" type="submit">저장</button></form>
     <div class="dock-row"><span class="dock-lab" id="mycolLab">이름 색</span><div class="opts" id="mycolOpts" role="group" aria-labelledby="mycolLab"></div></div>
-    <div class="dock-row"><span class="dock-lab" id="expLab">내보내기</span><div class="opts" role="group" aria-labelledby="expLab"><button type="button" class="fo" data-act="export">엑셀 (xlsx)</button><button type="button" class="fo" data-act="exportcsv">CSV</button></div></div>
   </div>
 </div>
 <style>
@@ -719,7 +718,7 @@ mark{background:var(--s-again);color:var(--s-again-ink);border-radius:3px;paddin
 <dialog id="ask" aria-labelledby="askT"></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script type="module" src="app.js?v=67"></script>
+<script type="module" src="app.js?v=68"></script>
 <style>.ti .tp{display:block;font-weight:500;font-size:13px;line-height:1.4;color:color-mix(in srgb,var(--ink) 74%,var(--muted));margin-bottom:1px}.ti .tn{display:block}.ti .tm{display:none;font-weight:400;font-size:13px;color:var(--muted);margin-left:9px}@container docs (min-width:900px){.sp .ti .tm{display:inline}.sp .meta{display:none!important}.sp .r1 .ti{align-self:center}}
 @container docs (max-width:899px){.row-main{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;align-items:end}.r1{display:contents}.r1 .ti,.row-main .meta{grid-column:1/-1}.r1 .st{grid-column:2;grid-row:3/6;align-self:end}.row-main>.due,.row-main>.pgs{grid-column:1;justify-self:start}}</style>
 <style>@media (min-width:1100px){.wide .two{grid-template-areas:"a a" "b c"}.wide .ta{flex-direction:row;align-items:flex-end;gap:12px}
@@ -819,5 +818,11 @@ mark{background:var(--s-again);color:var(--s-again-ink);border-radius:3px;paddin
 @media (min-width:620px) and (max-width:999px){#sheet.wide .sheet-body{scroll-padding-bottom:84px}#sheet.wide .two,#sheet.wide .tb{display:contents}#sheet.wide :is(.ta,.tc,.tb>*){flex:none}#sheet.wide .acts{position:sticky;bottom:-22px;z-index:2;background:var(--paper);margin:0 -18px -22px;padding:10px 18px 14px;border-top:1px solid var(--line)}}
 .prog .pl,.prog .pt{white-space:nowrap}.tk p{word-break:keep-all;overflow-wrap:anywhere}
 @media (max-width:619px){.band.down #fType{display:none}.band.down .btt{padding-left:2px;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.35}}</style>
+<style>.ev button.txt{text-align:left;padding:5px 6px;margin:0 -6px;border-radius:8px;line-height:1.4;cursor:text}.ev button.txt:hover{background:var(--bg)}#dayList .ev,#dayList .ev-doc,#bList .ev,#bList .ev-doc{padding-block:2px}
+.ev.ed{align-items:stretch}.evf{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:6px;padding:8px;border-radius:12px;background:var(--bg)}.evf input{height:40px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:inherit;font:inherit;padding:0 10px;min-width:0}.evf input[name="t"]{flex:1 1 100%}.evf input[name="d"]{flex:1 1 130px}.evf .btn,.evf .ghost{flex:none;height:40px;padding:0 13px}
+.sib{flex:none;margin:-6px 0 0;display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px;color:var(--muted)}.sib b{font-weight:600;margin-right:2px;color:var(--ink)}.sib button{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-height:30px;padding:0 11px;border-radius:9px;font-size:13px;font-weight:600;background:var(--tb);color:var(--tk)}.sib button:hover{filter:brightness(.97)}
+.toast button+button{margin-left:2px}
+@media (max-width:619px),(pointer:coarse){.mn .pconly{display:none}}
+@media (min-width:900px) and (max-width:1199px){.bb{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(130px,auto);gap:12px}.bs{max-height:32vh;border-top:1px solid var(--line);padding-top:10px}#bList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px;align-items:center}#bList .ev.ed,#bList .empty{grid-column:1/-1}}</style>
 </body>
 </html>
