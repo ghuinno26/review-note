@@ -731,7 +731,7 @@ mark{background:var(--s-again);color:var(--s-again-ink);border-radius:3px;paddin
 <div class="ctx" id="ctx" role="menu" aria-label="서류 메뉴" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script type="module" src="app.js?v=74"></script>
+<script type="module" src="app.js?v=75"></script>
 <script>
 /* 프로그램(app.js)이나 저장소 라이브러리를 못 불러오면 빈 화면만 남는다. 그때 무슨 일인지 알려 준다 */
 (function(){var s=document.querySelector('script[type="module"]'),b=document.getElementById("bootBar");
@@ -1043,6 +1043,7 @@ body.picking{padding-bottom:86px}body.picking .toast{bottom:88px}
 }
 @media (min-width:1200px){[data-skin="diary"] .cols{--sp:20px}[data-skin="diary"] .cal{padding-left:16px}[data-skin="diary"] .cal-nav button{min-width:32px}[data-skin="diary"] .cal-nav .today-btn{padding:0 8px}[data-skin="diary"] .cal-nav .big-btn{width:34px;height:34px}}
 [data-skin="diary"] .paper-head h2 small{letter-spacing:0}
+@container docs (min-width:520px) and (max-width:610px){.docs .tabs{gap:2px;padding:0}.docs .tab{padding:0 5px;gap:3px;font-size:12.8px}}
 </style>
 </body>
 </html>
