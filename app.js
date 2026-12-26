@@ -83,7 +83,7 @@ const S = {docs:[],events:[],log:[],talk:[],memos:[],people:{}};
 const MEMO="memo";   /* 서류 종류가 아닌 따로 된 탭: 팀이 같이 보는 메모장 */
 const ui = {room:"",fMe:false,ckLeft:lsGet(KEY+"-ckleft")==="1",lq:"",nav:[],ord:{open:[],done:[]},tab:"exp",sel:TODAY,month:TODAY.slice(0,7),arch:false,doneEv:false,open:null,isNew:false,confirmDel:false,leaveAsk:false,people:false,feed:false,search:false,talk:false,tq:"",menu:false,stats:false,stType:"all",stDays:0,stOpen:"",trash:false,fSt:"",fDept:"",archM:{},calOpen:lsGet(KEY+"-calopen")==="1",q:"",hinted:false,
   name:lsGet(KEY+"-name")||"",nameSkip:lsGet(KEY+"-name-skip")==="1"};
-Object.assign(ui,{view:["table","board"].includes(lsGet(KEY+"-view"))?lsGet(KEY+"-view"):"list",sort:(s=>s.length===2?{k:s[0],d:+s[1]<0?-1:1}:{k:"",d:1})(String(lsGet(KEY+"-sort")||"").split(":")),pick:null,favEd:null,day:false,dayTab:"todo",did:null,didDay:"",didWho:"me",didTx:null,keys:false,hist:null,histAll:false,stTab:"mon",stMon:""});
+Object.assign(ui,{dv:lsGet(KEY+"-dv")==="week"?"week":"day",view:["table","board"].includes(lsGet(KEY+"-view"))?lsGet(KEY+"-view"):"list",sort:(s=>s.length===2?{k:s[0],d:+s[1]<0?-1:1}:{k:"",d:1})(String(lsGet(KEY+"-sort")||"").split(":")),pick:null,favEd:null,day:false,dayTab:"todo",did:null,didDay:"",didWho:"me",didTx:null,keys:false,hist:null,histAll:false,stTab:"mon",stMon:""});
 const tb = lsGet(KEY+"-tab"); if(tb&&(tb===MEMO||TYPES.some(t=>t.k===tb)))ui.tab=tb;
 
 /* ---------- 저장소 ---------- */
@@ -350,10 +350,10 @@ const NARROW=window.matchMedia("(max-width:939px)");
 function weekMode(){return !ui.calOpen&&NARROW.matches}
 function renderCal(){
   const y=+ui.month.slice(0,4),m=+ui.month.slice(5,7);
-  $("calTitle").textContent=m+"월";$("calYear").textContent=y;
+  $("calTitle").textContent=m+"월";$("calYear").textContent=y;$("calTitle").dataset.n=pad(m);$("calYear").dataset.en=MONTHS[m-1];$("calYear").dataset.ko=y+"년 "+m+"월";const tip={},tp=(k,t)=>{(tip[k]=tip[k]||[]).push(t)};
   const first=new Date(y,m-1,1),start=new Date(y,m-1,1-first.getDay()),marks={};
-  S.events.forEach(e=>{if(!e.done&&e.date){(marks[e.date]=marks[e.date]||{ev:0,docs:[]}).ev++}});
-  S.docs.forEach(d=>{const cd=calDate(d);if(!d.done&&d.cal&&cd){const k=(marks[cd]=marks[cd]||{ev:0,docs:[]});if(k.docs.indexOf(d.type)<0)k.docs.push(d.type)}});
+  S.events.filter(e=>!e.done&&e.date).sort(evCmp).forEach(e=>{(marks[e.date]=marks[e.date]||{ev:0,docs:[]}).ev++;tp(e.date,evSplit(e.title).filter(Boolean).join(" "))});
+  S.docs.forEach(d=>{const cd=calDate(d);if(!d.done&&d.cal&&cd){const k=(marks[cd]=marks[cd]||{ev:0,docs:[]});if(k.docs.indexOf(d.type)<0)k.docs.push(d.type);tp(cd,typeName(d.type)+": "+(splitTitle(d.title)[1]||"제목 없는 서류"))}});
   const last=new Date(y,m,0),weeks=Math.ceil((first.getDay()+last.getDate())/7);let h="";
   const at=s=>{const n=Math.round((parse(s)-start)/864e5);return n>=0&&n<weeks*7?Math.floor(n/7):-1};
   const wkRow=at(ui.sel)>=0?at(ui.sel):at(TODAY)>=0?at(TODAY):0;
@@ -362,7 +362,7 @@ function renderCal(){
     if(mk){if(mk.ev)dots+="<i></i>";mk.docs.slice(0,3).forEach(t=>{dots+='<i class="d '+t+'"></i>'})}
     const hol=holiday(k);
     const cls="day"+(d.getMonth()!==m-1?" out":"")+(hol||d.getDay()===0?" sun":d.getDay()===6?" sat":"")+(hol?" hol":"")+(k===TODAY?" today":"")+(k===ui.sel?" sel":"")+(Math.floor(i/7)!==wkRow?" wk-off":"");
-    h+='<button type="button" class="'+cls+'" data-act="pick" data-drop="ev" data-d="'+k+'" aria-label="'+longDate(k)+(hol?", "+hol:"")+(mk?", 기록 있음":"")+'"'+(hol?' title="'+hol+'"':"")+(k===ui.sel?' aria-current="date"':"")+'><span class="n">'+d.getDate()+'</span>'+(hol?'<span class="hn">'+esc(hol.replace(/^대체공휴일.*/,"대체공휴일"))+"</span>":"")+'<span class="marks">'+dots+"</span></button>";
+    h+='<button type="button" class="'+cls+'" data-act="pick" data-drop="ev" data-d="'+k+'" aria-label="'+longDate(k)+(hol?", "+hol:"")+(mk?", 기록 있음":"")+'"'+(hol||tip[k]?' title="'+esc([hol].concat((tip[k]||[]).slice(0,8),(tip[k]||[]).length>8?["외 "+(tip[k].length-8)+"건"]:[]).filter(Boolean).join("\n"))+'"':"")+(k===ui.sel?' aria-current="date"':"")+'><span class="n">'+d.getDate()+'</span>'+(hol?'<span class="hn">'+esc(hol.replace(/^대체공휴일.*/,"대체공휴일"))+"</span>":"")+'<span class="marks">'+dots+"</span></button>";
   }
   setH($("calGrid"),h);
   {const o=lsGet(KEY+"-calfold")==="open",nE=S.events.filter(e=>!e.done&&e.date===TODAY).length,nD=S.docs.filter(d=>!d.done&&d.cal&&calDate(d)===TODAY).length;$("cal").classList.toggle("fold",!o);$("calSum").setAttribute("aria-expanded",o);$("calSum").innerHTML="<b>"+longDate(TODAY)+"</b><span>"+([nE?"일정 "+nE:"",nD?"서류 "+nD:""].filter(Boolean).join(" · ")||"일정 없음")+"</span><em>"+(o?"접기":"달력")+"</em>"}
@@ -372,17 +372,18 @@ function renderCal(){
   $("calPrev").setAttribute("aria-label",wk?"이전 주":"이전 달");$("calNext").setAttribute("aria-label",wk?"다음 주":"다음 달");
 }
 function renderDay(){
-  $("dayTitle").textContent=longDate(ui.sel)+(holiday(ui.sel)?" · "+holiday(ui.sel):"")+(ui.sel===TODAY?" · 오늘":"");
-  const evs=S.events.filter(e=>e.date===ui.sel).sort((a,b)=>(b.pin?1:0)-(a.pin?1:0)||(a.ts||0)-(b.ts||0)),open=evs.filter(e=>!e.done),done=evs.filter(e=>e.done);
+  const wkv=ui.dv==="week"&&!0,wl=wkv?weekOf(ui.sel):null;$("dayV").textContent=wkv?"하루 보기":"한 주 보기";$("dayList").classList.toggle("wkl",wkv);
+  $("dayTitle").textContent=wkv?longDate(wl[0]).replace(/ .요일$/,"")+" ~ "+(wl[0].slice(5,7)===wl[6].slice(5,7)?+wl[6].slice(8)+"일":longDate(wl[6]).replace(/ .요일$/,"")):longDate(ui.sel)+(holiday(ui.sel)?" · "+holiday(ui.sel):"")+(ui.sel===TODAY?" · 오늘":"");
+  const evs=S.events.filter(e=>e.date===ui.sel).sort(evCmp),open=evs.filter(e=>!e.done),done=evs.filter(e=>e.done);
   const docs=S.docs.filter(d=>!d.done&&d.cal&&calDate(d)===ui.sel).sort((x,y)=>(x.dueT||"99").localeCompare(y.dueT||"99"));let h="";
-  open.forEach(e=>{if(ui.evEd&&ui.evEd.id===e.id){h+=evEdHtml();return}h+='<li class="ev'+(e.pin?" pinned":"")+'" data-drag="ev" data-did="'+e.id+'"><button type="button" class="chk" data-act="evdone" data-id="'+e.id+'" aria-label="'+esc(e.title)+' 완료로 표시">'+CHECK+'</button><button type="button" class="txt" data-act="evedit" data-id="'+e.id+'" title="눌러서 내용이나 날짜 고치기">'+pen(e.pin,esc(e.title))+(remOn()&&evTime(e.title)!=null&&e.date>=TODAY?'<small class="evt">'+hm(Math.max(0,evTime(e.title)-REMB))+" 알림</small>":"")+'</button>'+(e.rg?'<span class="ri" title="반복 일정 ('+(REPS[e.rp]||"반복")+')">'+REPI+"</span>":"")+''+(e.by?whoChip(e.by):"")+(e.pin?pinBtn("events",e.id,e.pin,e.title):"")+'<button type="button" class="x" data-act="evdel" data-id="'+e.id+'" aria-label="'+esc(e.title)+' 삭제">'+XICON+"</button></li>"});
+  open.forEach(e=>{h+=evRow(e)});
   docs.forEach(d=>{h+='<li><button type="button" class="ev-doc" data-act="open" data-id="'+d.id+'"><span class="sq '+d.type+'"></span><span class="t">'+esc(d.title||"제목 없는 서류")+"<small>"+esc([typeName(d.type),stName(d),d.due?"마감"+(d.dueT?" "+d.dueT:""):"",edited(d)].filter(Boolean).join(" · "))+"</small></span>"+(d.by?whoChip(d.by):"")+"</button></li>"});
   if(!open.length&&!docs.length)h+='<li class="empty">'+(loaded("events")?"적어 둔 일정이 없어요.":"불러오는 중…")+"</li>";
   if(done.length){
     h+='<li><button type="button" class="link" data-act="toggledone" aria-expanded="'+ui.doneEv+'">완료한 일정 '+done.length+"건 "+(ui.doneEv?"숨기기":"보기")+"</button></li>";
     if(ui.doneEv)done.forEach(e=>{h+='<li class="ev done"><button type="button" class="chk on" data-act="evundo" data-id="'+e.id+'" aria-label="'+esc(e.title)+' 다시 진행 중으로">'+CHECK+'</button><span class="txt">'+esc(e.title)+"</span></li>"});
   }
-  if(!evBusy())setH($("dayList"),h);renderBig();
+  ui.dayH=h;if(!evBusy())setH($("dayList"),wkv?weekHtml():h);renderBig();
 }
 /* 일정 고치기: 일정 글을 누르면 그 줄이 입력칸으로 바뀐다. 적는 중에는 팀원이 바꿔도 다시 그리지 않는다 */
 function evBusy(){const e=document.activeElement;return !!(ui.evEd&&e&&e.closest&&e.closest(".evf")&&e.closest(".evf").dataset.id===ui.evEd.id)}
@@ -408,7 +409,7 @@ function renderBig(){
   sc.hidden=false;document.documentElement.style.overflow="hidden";
   const y=+ui.month.slice(0,4),m=+ui.month.slice(5,7),first=new Date(y,m-1,1),start=new Date(y,m-1,1-first.getDay()),weeks=Math.ceil((first.getDay()+new Date(y,m,0).getDate())/7),by={};
   const put=(k,x)=>{(by[k]=by[k]||[]).push(x)};
-  S.events.slice().sort((x,y)=>(x.done?1:0)-(y.done?1:0)||(y.pin?1:0)-(x.pin?1:0)||(x.ts||0)-(y.ts||0)).forEach(e=>{if(e.date)put(e.date,{e:e})});
+  S.events.slice().sort((x,y)=>(x.done?1:0)-(y.done?1:0)||evCmp(x,y)).forEach(e=>{if(e.date)put(e.date,{e:e})});
   S.docs.filter(d=>!d.done&&d.cal&&calDate(d)).sort((x,y)=>(x.dueT||"99").localeCompare(y.dueT||"99")).forEach(d=>put(calDate(d),{d:d}));
   $("bTitle").innerHTML=m+"월<small>"+y+"</small>";
   /* 칸 높이에 맞춰 몇 줄까지 보여 줄지 정한다 */
@@ -416,12 +417,12 @@ function renderBig(){
   for(let i=0;i<weeks*7;i++){
     const d=new Date(start.getFullYear(),start.getMonth(),start.getDate()+i),k=ymd(d),hol=holiday(k),l=by[k]||[],max=l.length>fitN?Math.max(1,fitN-1):fitN;
     h+='<div class="bc'+(d.getMonth()!==m-1?" out":"")+(hol||d.getDay()===0?" sun":d.getDay()===6?" sat":"")+(k===TODAY?" today":"")+(k===ui.sel?" sel":"")+'" data-act="bpick" data-drop="ev" data-d="'+k+'"><div class="bt1"><button type="button" class="bn" data-act="bpick" data-d="'+k+'" aria-label="'+longDate(k)+(hol?", "+hol:"")+(l.length?", "+l.length+"건":"")+'"'+(k===ui.sel?' aria-current="date"':"")+">"+d.getDate()+"</button>"+(hol?'<span class="bhol">'+esc(hol)+"</span>":"")+"</div>"+
-      l.slice(0,max).map(x=>x.e?'<div class="bi'+(x.e.done?" dn":"")+'"'+(x.e.done?"":' data-drag="ev" data-did="'+x.e.id+'"')+whoStyle(x.e.by)+' title="'+esc(x.e.title+(x.e.by?" · "+x.e.by:""))+'">'+esc(x.e.title)+"</div>":'<button type="button" class="bi dc '+x.d.type+'" data-act="open" data-id="'+x.d.id+'" title="'+esc(typeName(x.d.type)+" · "+x.d.title)+'">'+esc((x.d.dueT?x.d.dueT+" ":"")+(splitTitle(x.d.title)[1]||"제목 없는 서류"))+"</button>").join("")+
+      l.slice(0,max).map(x=>x.e?'<div class="bi'+(x.e.done?" dn":"")+'"'+(x.e.done?"":' data-drag="ev" data-did="'+x.e.id+'"')+whoStyle(x.e.by)+' title="'+esc(x.e.title+(x.e.by?" · "+x.e.by:""))+'">'+esc(evSplit(x.e.title).filter(Boolean).join(" "))+"</div>":'<button type="button" class="bi dc '+x.d.type+'" data-act="open" data-id="'+x.d.id+'" title="'+esc(typeName(x.d.type)+" · "+x.d.title)+'">'+esc((x.d.dueT?x.d.dueT+" ":"")+(splitTitle(x.d.title)[1]||"제목 없는 서류"))+"</button>").join("")+
       (l.length>max?'<div class="bmore">+'+(l.length-max)+"건 더</div>":"")+"</div>";
   }
   const a=document.activeElement,fk=a&&g.contains(a)&&a.dataset.d;g.innerHTML=h;g.style.gridTemplateRows="repeat("+weeks+",minmax(0,1fr))";
   if(fk){const n=g.querySelector('.bn[data-d="'+fk+'"]');if(n)n.focus()}
-  $("bDay").textContent=longDate(ui.sel)+(holiday(ui.sel)?" · "+holiday(ui.sel):"")+(ui.sel===TODAY?" · 오늘":"");if(!evBusy())$("bList").innerHTML=$("dayList").innerHTML;
+  $("bDay").textContent=longDate(ui.sel)+(holiday(ui.sel)?" · "+holiday(ui.sel):"")+(ui.sel===TODAY?" · 오늘":"");if(!evBusy())$("bList").innerHTML=ui.dayH||"";
 }
 window.addEventListener("resize",()=>{if(ui.big)renderBig()});
 /* ---------- 서류철 ---------- */
@@ -1114,7 +1115,7 @@ function renderDock(){
     h+='<button type="button" class="sw" data-act="pal" data-k="'+k+'" aria-pressed="'+(c.pal===k)+'"><i style="background:conic-gradient('+p.a+" 0 25%,"+p.p[0]+" 25% 50%,"+p.p[1]+" 50% 75%,"+p.p[2]+' 75% 100%)"></i>'+p.n+"</button>"});
   $("palOpts").innerHTML=h;h="";
   [["auto","기기 설정대로"],["light","항상 밝게"],["dark","항상 어둡게"]].forEach(k=>{h+='<button type="button" class="fo" data-act="theme" data-k="'+k[0]+'" aria-pressed="'+((c.th||"auto")===k[0])+'">'+k[1]+"</button>"});
-  $("thOpts").innerHTML=h;h="";
+  $("thOpts").innerHTML=h;h="";$("skinOpts").innerHTML=[["","서류철"],["diary","다이어리"]].map(k=>'<button type="button" class="fo" data-act="skin" data-k="'+k[0]+'" aria-pressed="'+((c.skin||"")===k[0])+'">'+k[1]+"</button>").join("");
   Object.keys(LOOK.F).forEach(k=>{h+='<button type="button" class="fo" data-act="font" data-k="'+k+'" aria-pressed="'+(c.font===k)+'">'+LOOK.F[k].n+"</button>"});
   $("fontOpts").innerHTML=h;h="";
   const mine=ui.name?colOf(ui.name)||"lav":"";
@@ -1733,11 +1734,11 @@ function dayHtml(){
 }
 function todoHtml(){
   if(!loaded("docs")||!loaded("events"))return '<p class="empty">불러오는 중…</p>';
-  const tm=ymd(new Date(parse(TODAY).getTime()+36*36e5)),evs=k=>S.events.filter(e=>e.date===k&&!e.done).sort((x,y)=>(evTime(x.title)==null?9999:evTime(x.title))-(evTime(y.title)==null?9999:evTime(y.title))||(x.ts||0)-(y.ts||0)),a=evs(TODAY),b=evs(tm),late=S.events.filter(e=>e.date<TODAY&&!e.done&&e.date>=ymd(new Date(parse(TODAY).getTime()-14*864e5))).sort((x,y)=>y.date.localeCompare(x.date));
-  const ev=(e,dt)=>'<li class="ev"><button type="button" class="chk" data-act="evdone" data-id="'+e.id+'" aria-label="'+esc(e.title)+' 완료로 표시">'+CHECK+'</button><button type="button" class="txt" data-act="goto" data-d="'+esc(e.date)+'">'+esc(e.title)+(dt?"<small>"+shortDate(e.date)+" "+DOW[parse(e.date).getDay()]+"</small>":"")+"</button>"+(e.by?whoChip(e.by):"")+"</li>";
+  const tm=ymd(new Date(parse(TODAY).getTime()+36*36e5)),evs=k=>S.events.filter(e=>e.date===k&&!e.done).sort(evCmp),a=evs(TODAY),b=evs(tm);
+  const ev=e=>'<li class="ev"><button type="button" class="chk" data-act="evdone" data-id="'+e.id+'" aria-label="'+esc(e.title)+' 완료로 표시">'+CHECK+'</button><button type="button" class="txt" data-act="goto" data-d="'+esc(e.date)+'">'+evTxt(e)+"</button>"+(e.by?whoChip(e.by):"")+"</li>";
   const sec=(k,n,s,l,row)=>{if(!l.length)return "";const all=dayMore.has(k),m=all?l:l.slice(0,5);return '<section class="sr td"><h5>'+n+" <b>"+l.length+"</b>"+(s?"<small>"+s+"</small>":"")+"</h5><ul>"+m.map(row).join("")+"</ul>"+(l.length>5?'<button type="button" class="link" data-act="daymore" data-k="'+k+'">'+(all?"접기":l.length-5+"건 더 보기")+"</button>":"")+"</section>"};
   const doc=d=>{const r=rtDays(d)||idleDays(d),s=splitTitle(d.title);return '<li><button type="button" class="ev-doc" data-act="open" data-id="'+d.id+'"><span class="sq '+d.type+'"></span><span class="t">'+esc(s[1]||"제목 없는 서류")+"<small>"+esc([s[0],d.dept,d.date?shortDate(d.date)+" 처리":""].filter(Boolean).join(" · "))+"</small></span>"+(r?'<small class="rd2">'+r.t+"</small>":"")+"</button></li>"};
-  const g=todoGroups(),h=sec("ev","오늘 일정","",a,e=>ev(e))+g.slice(0,2).map(x=>sec(x.k,x.n,x.s,x.l,doc)).join("")+sec("late","지난 일정 가운데 안 끝난 것","최근 2주",late,e=>ev(e,1))+g.slice(2).map(x=>sec(x.k,x.n,x.s,x.l,doc)).join("")+sec("tm","내일 일정","",b,e=>ev(e));
+  const g=todoGroups(),h=sec("ev","오늘 일정","",a,e=>ev(e))+g.slice(0,2).map(x=>sec(x.k,x.n,x.s,x.l,doc)).join("")+g.slice(2).map(x=>sec(x.k,x.n,x.s,x.l,doc)).join("")+sec("tm","내일 일정","",b,e=>ev(e));
   return h||'<p class="empty">오늘 챙길 일이 없어요. 다 봤어요.</p>';
 }
 /* 한 일: 그날의 알림 기록을 읽어 글로 묶는다. 같은 서류는 가장 큰 일(완료 > 반송 > 등록 > 검토) 하나로만 적는다 */
@@ -1772,7 +1773,7 @@ function histLoad(id){
 }
 function histHtml(d){
   if(ui.isNew)return "";const on=ui.hist&&ui.hist.id===d.id,v=ui.hist;
-  let h='<div class="sec hist"><button type="button" class="pdn" data-act="hist" aria-expanded="'+!!on+'">'+CHEV+"바뀐 기록</button>";
+  let h='<div class="sec hist"><button type="button" class="pdn" data-act="hist" aria-expanded="'+!!on+'">'+CHEV+'바뀐 기록</button><button type="button" class="link dupb" data-act="dup">복제해서 새 서류</button>';
   if(on){
     if(v.bad)h+='<p class="empty">기록을 불러오지 못했어요.</p>';
     else if(!v.l)h+='<p class="empty">불러오는 중…</p>';
@@ -1945,8 +1946,8 @@ function cmdRender(){
 }
 
 /* ---------- 단축키 ---------- */
-const KEYL=[["찾고 움직이기",[["Ctrl + K","찾기·기능 실행·한 줄 등록"],["/","위쪽 검색칸으로"],["1 ~ 7","탭 옮기기"],["J / K","다음 서류 / 앞 서류로"],["↑ ↓","목록에서 위아래로 (서류를 고른 뒤)"],["Enter","고른 서류 열기"]]],["만들고 보기",[["N","새 서류"],["T","오늘 할 일"],["V","목록 → 표 → 보드 바꾸기"],["B","달력 크게 보기"],["X","고른 서류를 여러 건 고르기에 넣기"]]],["서류 창 안에서",[["← →","앞 서류 / 다음 서류 (글을 적지 않을 때)"],["Enter","검토 사항·메모 추가"],["Shift + Enter","줄 바꾸기"],["Esc","저장하고 닫기"]]]];
-function keysHtml(){return '<div class="band neutral"><span>단축키</span><button type="button" data-act="pclose" aria-label="닫기">'+XICON+'</button></div><div class="sheet-body">'+KEYL.map(g=>'<section class="sr"><h5>'+g[0]+'</h5><dl class="kl">'+g[1].map(k=>"<dt>"+k[0].split(/( [/+~] | )/).map((x,i)=>i%2?(x.trim()?"<i>"+x.trim()+"</i>":" "):"<kbd>"+x+"</kbd>").join("")+"</dt><dd>"+k[1]+"</dd>").join("")+"</dl></section>").join("")+'<p class="hint">글을 적는 칸에 있을 때는 글자 단축키가 듣지 않아요. 한글 자판인 채로 눌러도 돼요.</p></div>'}
+const KEYL=[["찾고 움직이기",[["Ctrl + K","찾기·기능 실행·한 줄 등록"],["/","위쪽 검색칸으로"],["1 ~ 7","탭 옮기기"],["J / K","다음 서류 / 앞 서류로"],["↑ ↓","목록에서 위아래로 (서류를 고른 뒤)"],["Enter","고른 서류 열기"]]],["만들고 보기",[["N","새 서류"],["T","오늘 할 일"],["V","목록 → 표 → 보드 바꾸기"],["B","달력 크게 보기"],["X","고른 서류를 여러 건 고르기에 넣기"],["Ctrl + Z","방금 한 일 되돌리기 (안내가 떠 있는 동안)"],["오른쪽 단추","서류 메뉴: 고정·복제·상태 바꾸기·삭제"]]],["서류 창 안에서",[["← →","앞 서류 / 다음 서류 (글을 적지 않을 때)"],["Enter","검토 사항·메모 추가"],["Shift + Enter","줄 바꾸기"],["Esc","저장하고 닫기"]]]];
+function keysHtml(){return '<div class="band neutral"><span>단축키</span><button type="button" data-act="pclose" aria-label="닫기">'+XICON+'</button></div><div class="sheet-body" tabindex="0" role="region" aria-label="단축키 목록">'+KEYL.map(g=>'<section class="sr"><h5>'+g[0]+'</h5><dl class="kl">'+g[1].map(k=>"<dt>"+k[0].split(/( [/+~] | )/).map((x,i)=>i%2?(x.trim()?"<i>"+x.trim()+"</i>":" "):"<kbd>"+x+"</kbd>").join("")+"</dt><dd>"+k[1]+"</dd>").join("")+"</dl></section>").join("")+'<p class="hint">글을 적는 칸에 있을 때는 글자 단축키가 듣지 않아요. 한글 자판인 채로 눌러도 돼요.</p></div>'}
 const typing=t=>!!t&&(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)||t.isContentEditable);
 function rowBtns(){return [...$("rows").querySelectorAll(".row-main,.tt-b,.cd")]}
 function rowStep(n){
@@ -1962,6 +1963,10 @@ function hotkey(e){
     if(e.key==="Enter"){const x=cm.l[cm.i];if(x)x.fn();return true}
     return false;
   }
+  if(!$("ctx").hidden){
+    if(e.key==="Escape")return ctxClose(true);const l=[...$("ctx").querySelectorAll("button")],i=l.indexOf(document.activeElement);
+    if(e.key==="ArrowDown"||e.key==="ArrowUp"){l[(i+(e.key==="ArrowDown"?1:-1)+l.length)%l.length].focus();return true}if(e.key==="Tab"){ctxClose(true);return true}if(e.key!=="Enter"&&e.key!==" ")ctxClose(true);return false}
+  if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&e.code==="KeyZ"&&undoFn&&!typing(e.target)&&!$("toast").hidden){run("undo");return true}
   if(e.ctrlKey||e.metaKey||e.altKey||!ui.room||typing(e.target)||$("ask").open)return false;
   if(ui.open){if((e.key==="ArrowLeft"||e.key==="ArrowRight")&&!e.shiftKey){goDoc(e.key==="ArrowLeft"?-1:1);return true}return false}
   if(ui.big||panelOn())return false;
@@ -2013,6 +2018,59 @@ document.addEventListener("change",e=>{
   if(t.id==="pkDept"&&t.value){const v=t.value;t.value="";bulk(d=>d.dept===v?null:{dept:v},n=>n+"건의 부서를 "+v+ro(v)+" 바꿨어요.","edit",(d,o)=>["dept","부서 "+(o.dept||"없음")+" → "+v],"고른 서류가 모두 이미 "+v+"예요.");return}
   if(t.id==="pkDate"&&/^20\d\d-\d{2}-\d{2}$/.test(t.value)){const v=t.value;t.value="";bulk(d=>d.date===v?null:{date:v},n=>n+"건의 처리일을 "+shortDate(v)+"로 바꿨어요.","edit",(d,o)=>["date","처리일 "+(o.date?shortDate(o.date):"없음")+" → "+shortDate(v)],"고른 서류가 모두 이미 그 날짜예요.")}
 });
+
+/* ---------- 달력 아래 목록: 하루 보기 · 한 주 보기 (기기마다 기억) ---------- */
+/* 글 맨 앞이나 맨 뒤에 적은 시각을 떼어 앞에 따로 보여 준다: '팀 회의 14:00' → 14:00 | 팀 회의. 저장된 글은 그대로다 */
+const ETK="(?:오전\\s*|오후\\s*)?\\d{1,2}(?::[0-5]\\d(?!\\d)|시(?!간)(?:\\s*[0-5]?\\d분|\\s*반(?![가-힣]))?)",ETR=ETK+"(?:\\s*[~∼-]\\s*"+ETK+")?",ET0=new RegExp("^("+ETR+")(?:에)?\\s+(\\S.*)$"),ET1=new RegExp("^(\\S.*?)\\s+("+ETR+")$");
+function evSplit(t){t=String(t||"").trim();let m=ET0.exec(t);if(m&&evTime(m[1])!=null)return [m[1],m[2]];m=ET1.exec(t);return m&&evTime(m[2])!=null?[m[2],m[1]]:["",t]}
+function evCmp(x,y){const a=evTime(evSplit(x.title)[0]||x.title),b=evTime(evSplit(y.title)[0]||y.title);return (y.pin?1:0)-(x.pin?1:0)||(a==null?9999:a)-(b==null?9999:b)||(x.ts||0)-(y.ts||0)}
+function evTxt(e){const s=evSplit(e.title);return (s[0]?'<b class="et">'+esc(s[0])+"</b> ":"")+pen(e.pin,esc(s[1]))}
+function evRow(e){
+  if(ui.evEd&&ui.evEd.id===e.id)return evEdHtml();
+  return '<li class="ev'+(e.pin?" pinned":"")+'" data-drag="ev" data-did="'+e.id+'"><button type="button" class="chk" data-act="evdone" data-id="'+e.id+'" aria-label="'+esc(e.title)+' 완료로 표시">'+CHECK+'</button><button type="button" class="txt" data-act="evedit" data-id="'+e.id+'" title="눌러서 내용이나 날짜 고치기">'+evTxt(e)+(remOn()&&evTime(e.title)!=null&&e.date>=TODAY?'<small class="evt">'+hm(Math.max(0,evTime(e.title)-REMB))+" 알림</small>":"")+"</button>"+(e.rg?'<span class="ri" title="반복 일정 ('+(REPS[e.rp]||"반복")+')">'+REPI+"</span>":"")+(e.by?whoChip(e.by):"")+(e.pin?pinBtn("events",e.id,e.pin,e.title):"")+'<button type="button" class="x" data-act="evdel" data-id="'+e.id+'" aria-label="'+esc(e.title)+' 삭제">'+XICON+"</button></li>";
+}
+function dayDocs(k){return S.docs.filter(d=>!d.done&&d.cal&&calDate(d)===k).sort((x,y)=>(x.dueT||"99").localeCompare(y.dueT||"99"))}
+function weekOf(k){const d=parse(k);return Array.from({length:7},(_,i)=>ymd(new Date(d.getFullYear(),d.getMonth(),d.getDate()-d.getDay()+i)))}
+function weekHtml(){
+  return weekOf(ui.sel).map(k=>{const ev=S.events.filter(e=>e.date===k&&!e.done).sort(evCmp),dc=dayDocs(k),h=holiday(k),w=parse(k).getDay();
+    return '<li class="wkd'+(k===ui.sel?" sel":"")+(k===TODAY?" today":"")+(h||w===0?" sun":w===6?" sat":"")+'" data-drop="ev" data-d="'+k+'"><button type="button" class="wkn" data-act="pick" data-d="'+k+'" aria-label="'+longDate(k)+(h?", "+h:"")+'"'+(k===ui.sel?' aria-current="date"':"")+"><small>"+DOW[w]+"</small><b>"+ +k.slice(8)+'</b></button><ul class="wki">'+
+      (h?'<li class="wkh">'+esc(h)+"</li>":"")+ev.map(evRow).join("")+dc.map(d=>'<li><button type="button" class="wkc '+d.type+'" data-act="open" data-id="'+d.id+'" title="'+esc(typeName(d.type)+" · "+d.title)+'">'+esc(splitTitle(d.title)[1]||"제목 없는 서류")+"</button></li>").join("")+
+      (h||ev.length||dc.length?"":'<li class="wk0">일정 없음</li>')+"</ul></li>"}).join("");
+}
+
+/* ---------- 오른쪽 단추 메뉴 (PC) ---------- */
+let cx=null;
+function ctxClose(back){const m=$("ctx");if(m.hidden)return false;m.hidden=true;if(back&&cx&&cx.isConnected)cx.focus({preventScroll:true});cx=null;return true}
+function ctxOpen(e,id,from){
+  const d=docOf(id);if(!d)return;const m=$("ctx"),it=(k,t)=>'<button type="button" role="menuitem" data-act="ctx" data-k="'+k+'" data-id="'+id+'">'+t+"</button>",s=stKey(d);
+  m.innerHTML=it("open","열기")+(d.done?it("undone","다시 진행 중으로"):it("done","완료로 표시")+(s!=="review"&&s!=="fixed"?it("review","검토중으로"):"")+(s==="review"?it("return","반송으로"):"")+it("pin",d.pin?"고정 풀기":"맨 위에 고정"))+"<hr>"+it("dup","복제해서 새 서류")+(ui.pick?"":it("pick","여러 건 고르기 시작"))+"<hr>"+it("del","삭제").replace("<button","<button class=\"dl2\"");
+  m.hidden=false;cx=from;const r=from.getBoundingClientRect(),x=e.clientX||r.left+40,y=e.clientY||r.bottom;
+  m.style.left=Math.max(8,Math.min(x,innerWidth-m.offsetWidth-8))+"px";m.style.top=Math.max(8,Math.min(y,innerHeight-m.offsetHeight-8))+"px";m.querySelector("button").focus({preventScroll:true});
+}
+document.addEventListener("contextmenu",e=>{
+  if(!FINE||ui.open||panelOn()||$("cmd").open||$("ask").open||e.shiftKey)return;const s=window.getSelection();if(s&&String(s).trim())return;
+  const r=e.target.closest&&e.target.closest("#rows .row,#rows .tb-l tr,#rows .cd,#arch li"),b=r&&(r.matches("[data-id]")&&r.tagName!=="TR"?r:r.querySelector('button[data-act="open"],button[data-act="pk"]'));
+  if(!b||!docOf(b.dataset.id)){ctxClose();return}e.preventDefault();ctxOpen(e,b.dataset.id,b);
+});
+document.addEventListener("pointerdown",e=>{if(!$("ctx").hidden&&!e.target.closest("#ctx"))ctxClose()},true);
+window.addEventListener("scroll",()=>ctxClose(),true);window.addEventListener("resize",()=>ctxClose());window.addEventListener("blur",()=>ctxClose());
+/* 복제: 건명·부서·비목과 서류 목록만 가져오고, 확인 표시·날짜·검토 사항·메모는 비운다 */
+function dupDoc(id){
+  const o=docOf(id);if(!o)return;const ck={};Object.keys(o.ck||{}).forEach(k=>{const r=o.ck[k],q={};if(!r||!r.n||r.del)return;["n","o","own","p","x"].forEach(f=>{if(r[f]!==undefined)q[f]=r[f]});if(r.s==="no")q.s="no";ck[k]=q});
+  const d={id:uid(),type:o.type,title:o.title,status:"review",dept:o.dept||"",program:o.program||"",date:TODAY,due:"",dueT:"",reason:"",done:false,cal:false,memo:"",items:[],notes:[],by:ui.name,ts:clock()};
+  if(o.ckCat){d.ckCat=o.ckCat;d.ck=ck}
+  S.docs.push(d);create("docs",d);ui.newDate=d.date;ui.seek=d.id;if(ui.tab!==d.type){ui.tab=d.type;lsSet(KEY+"-tab",ui.tab)}ui.lq=ui.fSt=ui.fDept="";ui.fMe=false;renderAll();openDoc(d.id,true);const t=$("fTitle");if(t){t.focus();t.select()}
+  toast("복제했어요. 건명과 날짜를 확인해 주세요. 확인 표시와 검토 사항은 비워 두었어요.",()=>{const n=docOf(d.id);if(ui.open===d.id){ui.open=null;ui.isNew=false}S.docs=S.docs.filter(x=>x.id!==d.id);if(n)remove("docs",d.id);renderAll()},"복제 취소");
+}
+function delDoc(id){const d=docOf(id);if(!d)return;S.docs=S.docs.filter(v=>v!==d);toss("docs",d);logDoc("del",d);renderAll();toast("서류를 삭제했어요.",()=>{untoss("docs",d)})}
+Object.assign(ACT2,{
+  dview:()=>{ui.dv=ui.dv==="week"?"day":"week";lsSet(KEY+"-dv",ui.dv==="week"?"week":null);ui.evEd=null;renderDay();$("dayV").focus({preventScroll:true})},
+  ctx:(b,id)=>{const k=b.dataset.k;ctxClose(true);if(!docOf(id))return;
+    if(k==="open"||k==="undone")run(k,{id:id});else if(k==="done"||k==="review"||k==="return")cardMove(id,k);else if(k==="pin"){const d=docOf(id);d.pin=!d.pin;save("docs",id,{pin:d.pin});renderAll()}else if(k==="dup")dupDoc(id);else if(k==="del")delDoc(id);else if(k==="pick"){setPick(true);run("pk",{id:id})}},
+  dup:(b,id)=>{const i=id||ui.open;closeDoc();if(ui.open)return;dupDoc(i)},
+  skin:b=>{LOOK.cur.skin=b.dataset.k;setLook();const x=$("skinOpts").querySelector('[data-k="'+b.dataset.k+'"]');if(x)x.focus();if(ui.big)renderBig()}
+});
+const MONTHS=["JANUARY","FEBRUARY","MARCH","APRIL","MAY","JUNE","JULY","AUGUST","SEPTEMBER","OCTOBER","NOVEMBER","DECEMBER"];
 
 /* 서류 창 바깥을 눌렀을 때: 닫는 단추를 잠깐 밝혀 주고, 이 기기에서 처음이면 말로도 알려 준다 */
 let nudgeT=null;
