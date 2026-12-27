@@ -84,7 +84,7 @@ const PROG="prog";   /* 혁신사업단 프로그램 진행 상황 탭 */
 const MEMO="memo";   /* 서류 종류가 아닌 따로 된 탭: 팀이 같이 보는 메모장 */
 const ui = {room:"",fMe:false,ckLeft:lsGet(KEY+"-ckleft")==="1",lq:"",nav:[],ord:{open:[],done:[]},tab:"exp",sel:TODAY,month:TODAY.slice(0,7),arch:false,doneEv:false,open:null,isNew:false,confirmDel:false,leaveAsk:false,people:false,feed:false,search:false,talk:false,tq:"",menu:false,stats:false,stType:"all",stDays:0,stOpen:"",trash:false,fSt:"",fDept:"",archM:{},calOpen:lsGet(KEY+"-calopen")==="1",q:"",hinted:false,
   name:lsGet(KEY+"-name")||"",nameSkip:lsGet(KEY+"-name-skip")==="1"};
-Object.assign(ui,{dv:lsGet(KEY+"-dv")==="week"?"week":"day",view:["table","board"].includes(lsGet(KEY+"-view"))?lsGet(KEY+"-view"):"list",sort:(s=>s.length===2?{k:s[0],d:+s[1]<0?-1:1}:{k:"",d:1})(String(lsGet(KEY+"-sort")||"").split(":")),pick:null,favEd:null,day:false,dayTab:"todo",did:null,didDay:"",didWho:"me",didTx:null,keys:false,hist:null,histAll:false,stTab:"mon",stMon:""});
+Object.assign(ui,{cv:lsGet(KEY+"-cv")||"",dv:lsGet(KEY+"-dv")==="week"?"week":"day",view:["table","board"].includes(lsGet(KEY+"-view"))?lsGet(KEY+"-view"):"list",sort:(s=>s.length===2?{k:s[0],d:+s[1]<0?-1:1}:{k:"",d:1})(String(lsGet(KEY+"-sort")||"").split(":")),pick:null,favEd:null,day:false,dayTab:"todo",did:null,didDay:"",didWho:"me",didTx:null,keys:false,hist:null,histAll:false,stTab:"mon",stMon:""});
 const tb = lsGet(KEY+"-tab"); if(tb&&(tb===MEMO||tb===PROG||TYPES.some(t=>t.k===tb)))ui.tab=tb;
 
 /* ---------- 저장소 ---------- */
@@ -385,10 +385,14 @@ function holiday(k){
 /* ---------- 달력 ---------- */
 /* 휴대폰 너비에서는 고른 날이 든 한 주만 보여 준다. '달력 펼치기'를 누르면 한 달 (기기마다 기억) */
 const NARROW=window.matchMedia("(max-width:939px)");
-function weekMode(){return !ui.calOpen&&NARROW.matches}
+/* 달력 보기: 월별·주별·일별. 고른 적이 없으면 PC는 월별, 휴대폰은 일별(예전에 달력을 펼쳐 두었거나 한 주 보기를 골라 두었으면 그것) */
+const CV=["month","week","day"];
+function cvNow(){return CV.includes(ui.cv)?ui.cv:NARROW.matches?ui.calOpen?"month":"day":ui.dv==="week"?"week":"month"}
+function md2(k){return +k.slice(5,7)+"월 "+ +k.slice(8)+"일"}
 function renderCal(){
   const y=+ui.month.slice(0,4),m=+ui.month.slice(5,7);
-  $("calTitle").textContent=m+"월";$("calYear").textContent=y;$("calTitle").dataset.n=pad(m);$("calYear").dataset.en=MONTHS[m-1];$("calYear").dataset.ko=y+"년 "+m+"월";const tip={},tp=(k,t)=>{(tip[k]=tip[k]||[]).push(t)};
+  const cv=cvNow(),wl=cv==="week"?weekOf(ui.sel):null;
+  $("calTitle").textContent=cv==="week"?md2(wl[0])+" ~ "+(wl[0].slice(5,7)===wl[6].slice(5,7)?+wl[6].slice(8)+"일":md2(wl[6])):cv==="day"?longDate(ui.sel):m+"월";$("calYear").textContent=y;const tip={},tp=(k,t)=>{(tip[k]=tip[k]||[]).push(t)};
   const first=new Date(y,m-1,1),start=new Date(y,m-1,1-first.getDay()),marks={};
   S.events.filter(e=>!e.done&&e.date).sort(evCmp).forEach(e=>{(marks[e.date]=marks[e.date]||{ev:0,docs:[]}).ev++;tp(e.date,evSplit(e.title).filter(Boolean).join(" "))});
   S.docs.forEach(d=>{const cd=calDate(d);if(!d.done&&d.cal&&cd){const k=(marks[cd]=marks[cd]||{ev:0,docs:[]});if(k.docs.indexOf(d.type)<0)k.docs.push(d.type);tp(cd,typeName(d.type)+": "+(splitTitle(d.title)[1]||"제목 없는 서류"))}});
@@ -403,23 +407,24 @@ function renderCal(){
     h+='<button type="button" class="'+cls+'" data-act="pick" data-drop="ev" data-d="'+k+'" aria-label="'+longDate(k)+(hol?", "+hol:"")+(mk?", 기록 있음":"")+'"'+(hol||tip[k]?' title="'+esc([hol].concat((tip[k]||[]).slice(0,8),(tip[k]||[]).length>8?["외 "+(tip[k].length-8)+"건"]:[]).filter(Boolean).join("\n"))+'"':"")+(k===ui.sel?' aria-current="date"':"")+'><span class="n">'+d.getDate()+'</span>'+(hol?'<span class="hn">'+esc(hol.replace(/^대체공휴일.*/,"대체공휴일"))+"</span>":"")+'<span class="marks">'+dots+"</span></button>";
   }
   setH($("calGrid"),h);
-  {const o=lsGet(KEY+"-calfold")==="open",nE=S.events.filter(e=>!e.done&&e.date===TODAY).length,nD=S.docs.filter(d=>!d.done&&d.cal&&calDate(d)===TODAY).length;$("cal").classList.toggle("fold",!o);$("calSum").setAttribute("aria-expanded",o);$("calSum").innerHTML="<b>"+longDate(TODAY)+"</b><span>"+([nE?"일정 "+nE:"",nD?"서류 "+nD:""].filter(Boolean).join(" · ")||"일정 없음")+"</span><em>"+(o?"접기":"달력")+"</em>"}
-  const wk=weekMode();
-  $("cal").classList.toggle("wk",!ui.calOpen);
-  $("wkTog").setAttribute("aria-expanded",ui.calOpen);$("wkTogT").textContent=ui.calOpen?"달력 접기":"달력 펼치기";
-  $("calPrev").setAttribute("aria-label",wk?"이전 주":"이전 달");$("calNext").setAttribute("aria-label",wk?"다음 주":"다음 달");
+  {const o=lsGet(KEY+"-calfold")==="open",nE=S.events.filter(e=>!e.done&&e.date===TODAY).length,nD=S.docs.filter(d=>!d.done&&d.cal&&calDate(d)===TODAY).length;$("cal").classList.toggle("fold",!o);$("lpage").classList.toggle("fold",!o);$("calSum").setAttribute("aria-expanded",o);$("calSum").innerHTML="<b>"+longDate(TODAY)+"</b><span>"+([nE?"일정 "+nE:"",nD?"서류 "+nD:""].filter(Boolean).join(" · ")||"일정 없음")+"</span><em>"+(o?"접기":"달력")+"</em>"}
+  $("cal").dataset.cv=cv;$("cal").classList.toggle("wk",cv==="day");$("lpage").style.setProperty("--ctb",{month:"var(--t-exp)",week:"var(--stick)",day:"var(--t-bud)"}[cv]);
+  $("calTabs").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.k===cv));
+  const un={month:"달",week:"주",day:"날"}[cv];$("calPrev").setAttribute("aria-label","이전 "+un);$("calNext").setAttribute("aria-label","다음 "+un);
+  $("evInput").placeholder=cv==="week"?shortDate(ui.sel)+" "+DOW[parse(ui.sel).getDay()]+"요일 일정 적기":"이 날 일정 적기";$("evInput").setAttribute("aria-label",$("evInput").placeholder);
 }
 function renderDay(){
-  const wkv=ui.dv==="week"&&!0,wl=wkv?weekOf(ui.sel):null;$("dayV").textContent=wkv?"하루 보기":"한 주 보기";$("dayList").classList.toggle("wkl",wkv);
+  const cv=cvNow(),wkv=cv==="week",wl=wkv?weekOf(ui.sel):null;$("dayList").classList.toggle("wkl",wkv);
   $("dayTitle").textContent=wkv?longDate(wl[0]).replace(/ .요일$/,"")+" ~ "+(wl[0].slice(5,7)===wl[6].slice(5,7)?+wl[6].slice(8)+"일":longDate(wl[6]).replace(/ .요일$/,"")):longDate(ui.sel)+(holiday(ui.sel)?" · "+holiday(ui.sel):"")+(ui.sel===TODAY?" · 오늘":"");
   const evs=S.events.filter(e=>e.date===ui.sel).sort(evCmp),open=evs.filter(e=>!e.done),done=evs.filter(e=>e.done);
   const docs=S.docs.filter(d=>!d.done&&d.cal&&calDate(d)===ui.sel).sort((x,y)=>(x.dueT||"99").localeCompare(y.dueT||"99"));let h="";
   open.forEach(e=>{h+=evRow(e)});
   docs.forEach(d=>{h+='<li><button type="button" class="ev-doc" data-act="open" data-id="'+d.id+'"><span class="sq '+d.type+'"></span><span class="t">'+esc(d.title||"제목 없는 서류")+"<small>"+esc([typeName(d.type),stName(d),d.due?"마감"+(d.dueT?" "+d.dueT:""):"",edited(d)].filter(Boolean).join(" · "))+"</small></span>"+(d.by?whoChip(d.by):"")+"</button></li>"});
   if(!open.length&&!docs.length)h+='<li class="empty">'+(loaded("events")?"적어 둔 일정이 없어요.":"불러오는 중…")+"</li>";
-  if(done.length){
-    h+='<li><button type="button" class="link" data-act="toggledone" aria-expanded="'+ui.doneEv+'">완료한 일정 '+done.length+"건 "+(ui.doneEv?"숨기기":"보기")+"</button></li>";
-    if(ui.doneEv)done.forEach(e=>{h+='<li class="ev done"><button type="button" class="chk on" data-act="evundo" data-id="'+e.id+'" aria-label="'+esc(e.title)+' 다시 진행 중으로">'+CHECK+'</button><span class="txt">'+esc(e.title)+"</span></li>"});
+  {const hol=cv==="day"&&holiday(ui.sel);if(hol)h='<li class="calday">'+esc(hol)+"</li>"+h}
+  if(done.length){const all=ui.doneEv||cv==="day";
+    if(cv!=="day")h+='<li><button type="button" class="link" data-act="toggledone" aria-expanded="'+ui.doneEv+'">완료한 일정 '+done.length+"건 "+(ui.doneEv?"숨기기":"보기")+"</button></li>";
+    if(all)done.forEach(e=>{h+='<li class="ev done"><button type="button" class="chk on" data-act="evundo" data-id="'+e.id+'" aria-label="'+esc(e.title)+' 다시 진행 중으로">'+CHECK+'</button><span class="txt">'+esc(e.title)+"</span></li>"});
   }
   ui.dayH=h;if(!evBusy())setH($("dayList"),wkv?weekHtml():h);renderBig();
 }
@@ -1172,7 +1177,7 @@ function renderDock(){
     h+='<button type="button" class="sw" data-act="pal" data-k="'+k+'" aria-pressed="'+(c.pal===k)+'"><i style="background:conic-gradient('+p.a+" 0 25%,"+p.p[0]+" 25% 50%,"+p.p[1]+" 50% 75%,"+p.p[2]+' 75% 100%)"></i>'+p.n+"</button>"});
   $("palOpts").innerHTML=h;h="";
   [["auto","기기 설정대로"],["light","항상 밝게"],["dark","항상 어둡게"]].forEach(k=>{h+='<button type="button" class="fo" data-act="theme" data-k="'+k[0]+'" aria-pressed="'+((c.th||"auto")===k[0])+'">'+k[1]+"</button>"});
-  $("thOpts").innerHTML=h;h="";$("skinOpts").innerHTML=[["","서류철"],["diary","다이어리"]].map(k=>'<button type="button" class="fo" data-act="skin" data-k="'+k[0]+'" aria-pressed="'+((c.skin||"")===k[0])+'">'+k[1]+"</button>").join("");
+  $("thOpts").innerHTML=h;h="";$("skinOpts").innerHTML=[["","다이어리"],["file","서류철"]].map(k=>'<button type="button" class="fo" data-act="skin" data-k="'+k[0]+'" aria-pressed="'+((c.skin==="file"?"file":"")===k[0])+'">'+k[1]+"</button>").join("");
   Object.keys(LOOK.F).forEach(k=>{h+='<button type="button" class="fo" data-act="font" data-k="'+k+'" aria-pressed="'+(c.font===k)+'">'+LOOK.F[k].n+"</button>"});
   $("fontOpts").innerHTML=h;h="";
   const mine=ui.name?colOf(ui.name)||"lav":"";
@@ -2014,7 +2019,7 @@ const CMDS=()=>[
   ["오늘 할 일","일정과 챙길 서류 모아 보기","T",()=>run("day")],["오늘 한 일 정리","업무 보고에 쓸 글 만들기","",()=>run("day",{k:"did"})],
   ["여러 건 고르기","한꺼번에 완료·부서·처리일 바꾸기","",()=>{if(noDoc())run("tab",{k:"exp"});if(!ui.pick)run("pkstart")}],
   ["목록으로 보기","","V",()=>run("view",{k:"list"})],["표로 보기","칸 이름을 눌러 정렬","V",()=>run("view",{k:"table"})],["보드로 보기","끌어서 상태 바꾸기","V",()=>run("view",{k:"board"})],
-  ["달력 크게 보기","일정을 끌어 날짜 옮기기","B",()=>openBig()],["월별 통계","달마다 건수와 반송","",()=>run("stats",{k:"mon"})],["자주 틀리는 항목","검토 사항을 묶어 보기","",()=>run("stats",{k:"cat"})],
+  ["달력 월별로","","",()=>run("cv",{k:"month"})],["달력 주별로","","",()=>run("cv",{k:"week"})],["달력 일별로","","",()=>run("cv",{k:"day"})],["달력 크게 보기","일정을 끌어 날짜 옮기기","B",()=>openBig()],["월별 통계","달마다 건수와 반송","",()=>run("stats",{k:"mon"})],["자주 틀리는 항목","검토 사항을 묶어 보기","",()=>run("stats",{k:"cat"})],
   ["팀 대화","","",()=>run("talk")],["알림","","",()=>run("feed")],["사람별 진행 업무","","",()=>run("people")],["메뉴","꾸미기·엑셀·휴지통","",()=>run("menu")],["단축키 모음","","?",()=>openPanel("keys")]
 ].concat(TYPES.map(t=>[t.name+" 탭","","",()=>run("tab",{k:t.k})]),[["메모 탭","","",()=>run("tab",{k:MEMO})],[PNAME+" 탭","세부 프로그램 진행 상황","",()=>pgGo()],["집행현황 열기","새 탭","",()=>window.open($("boardLink").href,"_blank","noopener")],["지침 챗봇 열기","새 탭","",()=>window.open($("guideLink").href,"_blank","noopener")]]);
 function cmdOpen(mode){
@@ -2176,7 +2181,6 @@ function dupDoc(id){
 }
 function delDoc(id){const d=docOf(id);if(!d)return;S.docs=S.docs.filter(v=>v!==d);toss("docs",d);logDoc("del",d);renderAll();toast("서류를 삭제했어요.",()=>{untoss("docs",d)})}
 Object.assign(ACT2,{
-  dview:()=>{ui.dv=ui.dv==="week"?"day":"week";lsSet(KEY+"-dv",ui.dv==="week"?"week":null);ui.evEd=null;renderDay();$("dayV").focus({preventScroll:true})},
   ctx:(b,id)=>{const k=b.dataset.k;ctxClose(true);if(!docOf(id))return;
     if(k==="open"||k==="undone")run(k,{id:id});else if(k==="done"||k==="review"||k==="return")cardMove(id,k);else if(k==="pin"){const d=docOf(id);d.pin=!d.pin;save("docs",id,{pin:d.pin});renderAll()}else if(k==="dup")dupDoc(id);else if(k==="del")delDoc(id);else if(k==="pick"){setPick(true);run("pk",{id:id})}},
   dup:(b,id)=>{const i=id||ui.open;closeDoc();if(ui.open)return;dupDoc(i)},
@@ -2308,7 +2312,6 @@ document.addEventListener("change",e=>{const t=e.target,ds=t.dataset||{};
   else if(ds.pd&&(!t.value||/^20\d\d-\d{2}-\d{2}$/.test(t.value))){pgPut(ds.k,{["it."+ds.pd+".d"]:t.value});t.blur();renderProgs(true)}});
 document.addEventListener("click",e=>{const l=e.target.closest&&e.target.closest(".pgd");if(!l)return;const n=l.querySelector("input");if(n&&e.target!==n||e.isTrusted)try{n.showPicker()}catch(x){n.focus()}});
 document.addEventListener("focusout",e=>{const t=e.target;if(ui.tab!==PROG||!$("rows").contains(t)||!/^(INPUT|TEXTAREA)$/.test(t.tagName))return;const ds=t.dataset||{};if(ds.pi||ds.pn){flush("progs");if(ds.pi&&!t.value.trim()){pgPut(ds.k,{["it."+ds.pi+".del"]:true})}}setTimeout(()=>whenUp("prog",()=>{if(ui.tab===PROG)renderProgs()}),0)});
-const MONTHS=["JANUARY","FEBRUARY","MARCH","APRIL","MAY","JUNE","JULY","AUGUST","SEPTEMBER","OCTOBER","NOVEMBER","DECEMBER"];
 
 /* 서류 창 바깥을 눌렀을 때: 닫는 단추를 잠깐 밝혀 주고, 이 기기에서 처음이면 말로도 알려 준다 */
 let nudgeT=null;
@@ -2342,7 +2345,7 @@ document.addEventListener("click",e=>{
     case "bprev":case "bnext":x=parse(ui.month+"-01");x.setMonth(x.getMonth()+(act==="bnext"?1:-1));ui.month=ymd(x).slice(0,7);renderCal();renderBig();break;
     case "btoday":ui.sel=TODAY;ui.month=TODAY.slice(0,7);ui.doneEv=false;renderCal();renderDay();break;
     case "bpick":ui.evEd=null;ui.sel=b.dataset.d;ui.month=ui.sel.slice(0,7);ui.doneEv=false;renderCal();renderDay();x=$("bGrid").querySelector('.bn[data-d="'+ui.sel+'"]');if(x)x.focus();break;
-    case "calopen":ui.calOpen=!ui.calOpen;lsSet(KEY+"-calopen",ui.calOpen?"1":null);if(!ui.calOpen)ui.month=ui.sel.slice(0,7);renderCal();break;
+    case "cv":ui.cv=CV.includes(b.dataset.k)?b.dataset.k:"month";lsSet(KEY+"-cv",ui.cv);ui.month=ui.sel.slice(0,7);ui.evEd=null;renderCal();renderDay();break;
     case "talk":ui.feed=false;ui.people=false;ui.search=false;ui.talk=true;renderPanel();break;
     case "tkdel":if(S.talk.some(m=>m.id===id&&m.dev===DEV))deleteDoc(doc(db,"rooms",ui.room,"talk",id)).catch(werr);break;
     case "people":needDone(()=>{if(ui.people)renderPanel()});ui.feed=false;ui.people=true;renderPanel();break;
@@ -2372,7 +2375,7 @@ document.addEventListener("click",e=>{
         lsSet(TEAM,null);if(OFFK){lsSet(KEY+"-offline",null);lsSet(KEY+"-wipe","1");restart("")}else showGate()};go()}break;
     case "skipname":ui.nameSkip=true;lsSet(KEY+"-name-skip","1");renderName();break;
     case "prev":case "next":
-      if(weekMode()){x=parse(ui.sel);x.setDate(x.getDate()+(act==="next"?7:-7));ui.sel=ymd(x);ui.month=ui.sel.slice(0,7);ui.doneEv=false;renderCal();renderDay();break}
+      if(cvNow()!=="month"){x=parse(ui.sel);x.setDate(x.getDate()+(act==="next"?1:-1)*(cvNow()==="week"?7:1));ui.evEd=null;ui.sel=ymd(x);ui.month=ui.sel.slice(0,7);ui.doneEv=false;renderCal();renderDay();break}
       x=parse(ui.month+"-01");x.setMonth(x.getMonth()+(act==="next"?1:-1));ui.month=ymd(x).slice(0,7);renderCal();break;
     case "today":ui.evEd=null;ui.month=TODAY.slice(0,7);ui.sel=TODAY;ui.doneEv=false;renderCal();renderDay();break;
     case "pick":ui.evEd=null;ui.sel=b.dataset.d;ui.month=ui.sel.slice(0,7);ui.doneEv=false;renderCal();renderDay();break;
@@ -2582,10 +2585,11 @@ window.addEventListener("resize",()=>{if(ui.open){fitAll();bandMark()}});
 /* 글꼴은 글자 묶음별로 늦게 온다. 새 묶음이 도착해 줄이 바뀌면 칸 높이를 다시 맞춘다(안 하면 둘째 줄이 잘린다) */
 function refit(){if(ui.open)fitAll();if(ui.room&&noDoc())$("rows").querySelectorAll("textarea").forEach(fit)}
 if(document.fonts&&document.fonts.ready){document.fonts.ready.then(refit);if(document.fonts.addEventListener)document.fonts.addEventListener("loadingdone",refit)}
-NARROW.addEventListener("change",()=>{if(!ui.room)return;renderCal();if(ui.tab!==MEMO)renderList()});
+NARROW.addEventListener("change",()=>{if(!ui.room)return;renderCal();renderDay();if(ui.tab!==MEMO)renderList()});
 /* 목록 윗줄: 붙었는지(맨 위로 단추·모서리)와 높이(칸 이름 줄이 붙을 자리)를 챙긴다 */
 new IntersectionObserver(l=>{const e=l[l.length-1];$("listHead").classList.toggle("stuck",!e.isIntersecting&&e.boundingClientRect.top<0)}).observe($("lhTop"));
 new ResizeObserver(()=>{document.body.style.setProperty("--dh",$("dock").offsetHeight+"px")}).observe($("dock"));
+new ResizeObserver(()=>{$("main").style.setProperty("--tabh",$("tabs").offsetHeight+"px")}).observe($("tabs"));
 new ResizeObserver(()=>{$("paper").style.setProperty("--lh",$("listHead").offsetHeight+"px")}).observe($("listHead"));
 /* 한 기기에서 창을 둘 열어 두면: 한쪽에서 본 서류·읽은 알림을 다른 쪽에도 맞춘다 */
 window.addEventListener("storage",e=>{
