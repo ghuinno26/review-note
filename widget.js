@@ -160,7 +160,7 @@ function memosHtml() {
 /* 위쪽 탭과 아래쪽 적는 칸 */
 function tabState() {
   const n = { ev: S.events.filter(e => !e.done && e.date === TODAY).length, docs: S.docs.filter(d => !d.done).length, memos: S.memos.filter(m => !m.done).length };
-  $("tabs").querySelectorAll("button").forEach(b => { b.setAttribute("aria-pressed", String(b.dataset.k === ui.tab)); b.querySelector("i").textContent = n[b.dataset.k] || ""; });
+  $("tabs").querySelectorAll("button").forEach(b => { b.setAttribute("aria-pressed", String(b.dataset.k === ui.tab)); b.querySelector("i").textContent = n[b.dataset.k] ? (b.dataset.k === "ev" ? "오늘 " : "") + n[b.dataset.k] : ""; });
   $("filt").hidden = ui.tab !== "docs";
 }
 function barState() {
@@ -171,8 +171,17 @@ function docRow(d, late) {
   return '<li class="dc"><button type="button" class="open t-' + esc(TYPES[d.type] ? d.type : "etc") + '" data-act="doc" data-id="' + esc(d.id) + '" title="사이트에서 이 서류 열기">' +
     '<span class="bar"></span><span class="t">' + esc(d.title || "제목 없는 서류") + '<small class="' + (late ? "late" : "") + '">' + esc(docLine(d, late)) + "</small></span></button>" + who(d.by) + pinB("docs", d, d.title || "제목 없는 서류") + "</li>";
 }
+/* 일정 글의 앞뒤에 적은 시각을 떼어 앞에 보여 주고, 시각 순서로 늘어놓는다 — 사이트의 evSplit/evCmp와 같다 */
+function evTime(t){
+  const m=String(t||"").normalize("NFKC").match(/(오전|오후)?\s*(?:^|[^\d])?(\d{1,2})\s*(?::\s*([0-5]\d)(?!\d)|시(?!간)(?:\s*([0-5]?\d)\s*분|\s*(반))?)/);if(!m)return null;
+  let h=+m[2];const n=m[5]?30:+(m[3]||m[4]||0);if(h>24)return null;if(m[1]==="오후"&&h<12)h+=12;else if(m[1]==="오전"&&h===12)h=0;else if(!m[1]&&h>=1&&h<=7)h+=12;return h*60+n;
+}
+const ETK="(?:오전\\s*|오후\\s*)?\\d{1,2}(?::[0-5]\\d(?!\\d)|시(?!간)(?:\\s*[0-5]?\\d분|\\s*반(?![가-힣]))?)",ETR=ETK+"(?:\\s*[~∼-]\\s*"+ETK+")?",ET0=new RegExp("^("+ETR+")(?:에)?\\s+(\\S.*)$"),ET1=new RegExp("^(\\S.*?)\\s+("+ETR+")$");
+function evSplit(t){t=String(t||"").trim();let m=ET0.exec(t);if(m&&evTime(m[1])!=null)return [m[1],m[2]];m=ET1.exec(t);return m&&evTime(m[2])!=null?[m[2],m[1]]:["",t]}
+function evCmp(x, y) { const a = evTime(evSplit(x.title)[0] || x.title), b = evTime(evSplit(y.title)[0] || y.title); return (y.pin ? 1 : 0) - (x.pin ? 1 : 0) || (a == null ? 9999 : a) - (b == null ? 9999 : b) || (x.ts || 0) - (y.ts || 0); }
+function evTxt(e) { const s = evSplit(e.title); return (s[0] ? '<b class="et">' + esc(s[0]) + "</b> " : "") + esc(s[1]); }
 function evRow(e) {
-  return '<li class="ev"><button type="button" class="chk" data-act="done" data-id="' + esc(e.id) + '" aria-label="' + esc(e.title) + ' 완료로 표시">' + CHECK + '</button><span class="t">' + esc(e.title) + "</span>" + who(e.by) + pinB("events", e, e.title || "일정") + "</li>";
+  return '<li class="ev"><button type="button" class="chk" data-act="done" data-id="' + esc(e.id) + '" aria-label="' + esc(e.title) + ' 완료로 표시">' + CHECK + '</button><span class="t">' + evTxt(e) + "</span>" + who(e.by) + pinB("events", e, e.title || "일정") + "</li>";
 }
 function render() {
   $("today").textContent = (parse(TODAY).getMonth() + 1) + "월 " + parse(TODAY).getDate() + "일 " + DOW[parse(TODAY).getDay()] + "요일";
@@ -197,7 +206,7 @@ function render() {
   }
   Object.keys(days).sort().forEach(k => {
     const g = days[k], wd = parse(k).getDay();
-    g.ev.sort((a, b) => byPin(a, b) || (a.ts || 0) - (b.ts || 0)); g.dc.sort((a, b) => byPin(a, b) || (a.dueT || "99").localeCompare(b.dueT || "99"));
+    g.ev.sort(evCmp); g.dc.sort((a, b) => byPin(a, b) || (a.dueT || "99").localeCompare(b.dueT || "99"));
     h += '<section class="day' + (k === TODAY ? " today" : "") + (wd === 0 ? " sun" : wd === 6 ? " sat" : "") + '"><h2>' + dayLabel(k) + "</h2><ul>" + g.ev.map(evRow).join("") + g.dc.map(d => docRow(d, false)).join("") + "</ul></section>";
   });
   if (!h) h = '<p class="empty">앞으로 2주 동안 적힌 일정이 없어요.<br>아래에서 바로 적어 보세요.</p>';

@@ -98,12 +98,17 @@ let inflight=0;                                /* 서버에 아직 닿지 않은
 function track(p){inflight++;const f=()=>{inflight--};p.then(f,f);return p}
 function busy(){return inflight>0||Object.keys(pend).length>0}
 function save(c,id,p){track(updateDoc(refOf(c,id),Object.assign({},p,{ut:serverTimestamp()}))).catch(werr)}
-function flush(id){const p=pend[id];if(!p)return;clearTimeout(p.timer);delete pend[id];save(p.coll,id,p.patch);setSync()}
+const sent={};             /* 열어 둔 서류에 방금 저장한 글. 저장이 닿기 전에 다른 사람이 서류를 지웠을 때 돌려주려고 둔다 */
+function flush(id){const p=pend[id];if(!p)return;clearTimeout(p.timer);delete pend[id];if(id===ui.open)sent[id]=Object.assign(sent[id]||{},p.patch);save(p.coll,id,p.patch);setSync()}
 function flushAll(){Object.keys(pend).forEach(flush)}
 /* 등록한 사람이 아닌 사람이 서류를 바꾸면 '수정'으로 남긴다 */
+const NOTBODY=/^(cf|cf\..*|cal|snt|pin|rh|rh\..*|cko|status|rat|done|items|notes|ck\.[^.]+\.o|[in]m\.[^.]+\.(ok|eby|eat|t|n|ck|cn|cm|ct|dk))$/;
+function isBody(p){return Object.keys(p).some(k=>!NOTBODY.test(k))}
 function mark(c,id,p){
-  if(c!=="docs"||!ui.name)return p;
+  if(c!=="docs")return p;
   const d=docOf(id);if(!d)return p;
+  if(isBody(p)){d.vat=clock();d.vby=ui.name;p=Object.assign({},p,{vat:d.vat,vby:d.vby})}
+  if(!ui.name)return p;
   d.lby=ui.name;d.lat=clock();p=Object.assign({},p,{lby:d.lby,lat:d.lat});      /* 마지막으로 바꾼 사람과 때: 목록의 새로 바뀜 점에 쓴다 */
   if(d.by===ui.name)return p;
   d.eby=ui.name;d.eat=d.lat;return Object.assign(p,{eby:d.eby,eat:d.eat});
@@ -117,6 +122,11 @@ function toss(c,obj){const data=Object.assign({},obj);delete data.id;delete data
   setDoc(refOf("trash",obj.id),{c:c,data:data,by:ui.name,at:clock(),ut:serverTimestamp()}).catch(werr);remove(c,obj.id)}
 function untoss(c,obj){create(c,obj);deleteDoc(refOf("trash",obj.id)).catch(werr)}
 /* 아직 저장 중인 변경을 얹는다. "ck.줄.m" 처럼 점이 있는 이름은 그 줄 안에 넣는다 */
+/* 되돌리기는 그 칸이 아직 내가 바꾼 값 그대로일 때만 예전 값으로 돌린다. 그사이 다른 사람이 바꾼 칸은 둔다 */
+const canon=v=>v&&typeof v==="object"?Array.isArray(v)?v.map(canon):Object.keys(v).sort().reduce((o,k)=>{if(v[k]!=null&&v[k]!==""&&v[k]!==false)o[k]=canon(v[k]);return o},{}):v==null||v===false?"":v;
+const alike=(x,y)=>JSON.stringify(canon(x))===JSON.stringify(canon(y));
+function backTo(d,was,now){const u={};Object.keys(was).forEach(k=>{if(alike(d[k],now[k]))u[k]=was[k]});return u}
+const KEPT="그사이 다른 사람이 바꿔서 그대로 뒀어요";
 function overlay(o,p){Object.keys(p).forEach(k=>{const s=k.split(".");if(s.length<3){o[k]=p[k];return}
   o[s[0]]=Object.assign({},o[s[0]],{[s[1]]:Object.assign({},(o[s[0]]||{})[s[1]],{[s[2]]:p[k]})})})}
 /* ---------- 검토 사항·메모를 항목별로 저장 ----------
@@ -143,10 +153,10 @@ function putArr(d,key,next){
 }
 function shape(c,id,d){
   const base=c==="docs"
-    ?{type:"etc",title:"",status:"review",dept:"",program:"",date:"",reason:"",due:"",dueT:"",done:false,cal:false,memo:"",items:[],notes:[],ck:{},ckCat:"",cf:{},snt:null,rat:0,by:"",eby:"",eat:0,lby:"",lat:0,ts:0}
+    ?{type:"etc",title:"",status:"review",dept:"",program:"",date:"",reason:"",due:"",dueT:"",done:false,cal:false,memo:"",items:[],notes:[],ck:{},ckCat:"",cf:{},snt:null,rh:{},cko:[],rat:0,by:"",eby:"",eat:0,lby:"",lat:0,vat:0,vby:"",ts:0}
     :{date:"",title:"",done:false,by:"",ts:0};
   const o=Object.assign(base,d,{id:id});
-  if(c==="docs"){if(!Array.isArray(o.items))o.items=[];if(!Array.isArray(o.notes))o.notes=[];if(!STATUS[o.status])o.status="review";if(!TYPES.some(t=>t.k===o.type))o.type="etc";o.cal=o.cal===true;o.dept=deptFix(o.dept);if(!o.ck||typeof o.ck!=="object")o.ck={};if(!o.cf||typeof o.cf!=="object")o.cf={};if(!CKT[o.ckCat])o.ckCat="";if(o.ckCat)o.ck=ckTop(o.ck);ckSplit(o);ckNeed(o)}
+  if(c==="docs"){if(!Array.isArray(o.items))o.items=[];if(!Array.isArray(o.notes))o.notes=[];if(!STATUS[o.status])o.status="review";if(!TYPES.some(t=>t.k===o.type))o.type="etc";o.cal=o.cal===true;o.dept=deptFix(o.dept);if(!o.ck||typeof o.ck!=="object")o.ck={};if(!o.cf||typeof o.cf!=="object")o.cf={};if(!o.rh||typeof o.rh!=="object")o.rh={};if(!Array.isArray(o.cko))o.cko=[];if(!CKT[o.ckCat])o.ckCat="";if(o.ckCat)o.ck=ckTop(o.ck);ckSplit(o);ckNeed(o)}
   if(pend[id])overlay(o,pend[id].patch);
   if(c==="docs"){mergeArr(o,"items");mergeArr(o,"notes")}
   return o;
@@ -193,10 +203,30 @@ function take(k,snap){
   if(k==="open"&&before&&(gone.length||now.length!==before))cntLater();
   setDocs();
 }
+/* 열어 둔 서류가 지워지면, 저장되지 못한 글을 모아 보여 주고 복사하거나 서류를 되살릴 수 있게 한다 */
+function lostDraft(id,data){
+  const o=(()=>{const p=pend[id];delete pend[id];const v=shape("docs",id,data);if(p)pend[id]=p;return v})(),l=[],add=(n,t)=>{t=String(t||"").trim();if(t&&!l.some(x=>x[1]===t))l.push([n,t])};
+  const own=(n,t,was)=>{if(String(t||"").trim()!==String(was||"").trim())add(n,t)},it=k=>(o.items.find(i=>i.id===k)||{}).text,nt=k=>(o.notes.find(i=>i.id===k)||{}).text;
+  if(sheetFor===id)$("sheet").querySelectorAll("textarea,input[type=text]").forEach(n=>{if(n.id==="sendTx")return;if(n.dataset.ckd){const r=(o.ck||{})[n.dataset.ckd]||{};own("서류 날짜"+(r.n?" ("+r.n+")":""),n.value,r[n.dataset.dk||"d"]);return}if(n.dataset.f)own(FNAME[n.dataset.f]||"내용",n.value,o[n.dataset.f]);else if(n.dataset.it)own("검토 사항",n.value,it(n.dataset.it));else if(n.dataset.note)own("메모",n.value,nt(n.dataset.note));else if(n.id==="add-first")add("검토 사항",n.value);else if(n.id==="add-note")add("메모",n.value);else if(n.classList.contains("ckmemo")){const r=(o.ck||{})[n.dataset.ck]||{};own("서류 메모"+(r.n?" ("+r.n+")":""),n.value,r[n.dataset.mk])}else add("서류",n.value)});
+  const s=Object.assign({},sent[id],pend[id]&&pend[id].patch);Object.keys(s).forEach(k=>{const m=/^([in])m\.([^.]+)\.text$/.exec(k);if(FNAME[k]&&k!=="date"&&k!=="due"&&k!=="dueT")own(FNAME[k],s[k],o[k]);else if(m)own(m[1]==="i"?"검토 사항":"메모",s[k],m[1]==="i"?it(m[2]):nt(m[2]))});
+  delete sent[id];return l;
+}
+function lostShow(id,data,l){
+  const by=(S.log.find(x=>x.kind==="del"&&x.ref===id)||{}).by,nm=data.title||"제목 없는 서류";ui.open=null;sheetFor=null;$("scrim").hidden=true;
+  if($("ask").open)$("ask").close();
+  $("ask").innerHTML='<h3 id="askT">'+(by?esc(by)+"님이":"다른 사람이")+" 이 서류를 지웠어요</h3><p>"+esc(nm)+"</p>"+(l.length?'<label for="lostTx">저장되지 않은 내용</label><textarea id="lostTx" rows="'+Math.min(8,l.length+2)+'" readonly>'+esc(l.map(x=>x[0]+": "+x[1]).join("\n"))+"</textarea>":"<p>저장하지 못한 내용은 없어요.</p>")+'<div class="ask-b"><button type="button" class="ghost" data-act="lostback" data-id="'+esc(id)+'">서류 되살리기</button>'+(l.length?'<button type="button" class="ghost" data-act="lostcopy">내용 복사</button>':"")+'<button type="button" class="btn" data-act="askno" autofocus>닫기</button></div>';
+  $("ask").showModal();
+}
+function lostBack(id){
+  const room=ui.room;Promise.all([getDoc(refOf("trash",id)),getDoc(refOf("docs",id))]).then(([t,d])=>{if(room!==ui.room)return;
+    if(!d.exists()){if(!t.exists()||!t.data().data){toast("휴지통에 없어서 되살리지 못했어요.");return}untoss("docs",Object.assign({},t.data().data,{id:id}))}
+    toast(d.exists()?"그사이 다른 사람이 이미 되살렸어요.":"서류를 되살렸어요.",null,"",{lab:"서류 열기",fn:()=>openDoc(id,false)});
+  }).catch(e=>{console.error(e);toast("되살리지 못했어요. 메뉴의 휴지통에서 다시 해 주세요.")});
+}
 /* 옮겨 간 것이 아니라 지워진 서류였다면 치운다 */
 function keepCheck(id){
   if(!raw.keep.has(id))return;const room=ui.room;
-  getDoc(refOf("docs",id)).then(s=>{if(room===ui.room&&raw.keep.has(id)&&!s.exists()){raw.keep.delete(id);setDocs();renderSoon()}}).catch(()=>{});
+  getDoc(refOf("docs",id)).then(s=>{if(room===ui.room&&raw.keep.has(id)&&!s.exists()){const o=raw.keep.get(id),l=ui.open===id?lostDraft(id,o):null;raw.keep.delete(id);if(pend[id]){clearTimeout(pend[id].timer);delete pend[id]}setDocs();if(l)lostShow(id,o,l);renderSoon()}}).catch(()=>{});
 }
 function setDocs(){
   const have=new Set(raw.open.map(x=>x.id)),l=raw.open.concat((raw.done||[]).filter(x=>!have.has(x.id)));l.forEach(x=>have.add(x.id));
@@ -269,10 +299,15 @@ function whoStyle(n){const c=PCOL[colOf(n)];return c?' style="background:'+c[1]+
 /* 확인자: 이름을 누르면 표시되고 다시 누르면 풀린다. 사람마다 따로 저장한다 — d.cf = {이름:{on, at:누른 때, by:누른 사람}} */
 const CFN=["한승연","강지훈","김도영"];
 function cfOf(d){const c=d.cf||{};return CFN.filter(n=>c[n]&&c[n].on)}
+/* 확인한 뒤에 다른 사람이 내용을 바꿨는지 */
+function cfOld(d,n){const c=(d.cf||{})[n];return !!(c&&c.on&&c.at&&d.vat>c.at&&d.vby!==n)}
 function cfHtml(d){
   const on=cfOf(d);
   return '<div class="cfm"><div class="lab" id="cfLab" style="margin-bottom:6px">확인자</div><div class="cfs" role="group" aria-labelledby="cfLab">'+CFN.map(n=>{const y=on.includes(n),c=(d.cf||{})[n]||{};
-    return '<button type="button" data-act="cf" data-k="'+n+'" aria-pressed="'+y+'"'+(y?whoStyle(n)+(c.at?' title="'+esc(stampText(c.at))+' 표시"':""):' title="누르면 확인자로 표시"')+">"+n+"</button>"}).join("")+"</div></div>";
+    return '<button type="button" data-act="cf" data-k="'+n+'" aria-pressed="'+y+'"'+(y?whoStyle(n)+(c.at?' title="'+esc(stampText(c.at))+' 표시"':""):' title="누르면 확인자로 표시"')+">"+n+(y&&cfOld(d,n)?"<em>뒤에 바뀜</em>":"")+"</button>"}).join("")+"</div></div>";
+}
+function cfoHtml(d){
+  const old=cfOf(d).filter(n=>cfOld(d,n));return (old.length?'<p class="cfo"><span>'+esc(old.join(", "))+" 확인 뒤에 "+esc(d.vby||"이름 없는 팀원")+"님이 내용을 바꿨어요 ("+stampText(d.vat)+")</span>"+(old.includes(ui.name)?'<button type="button" class="link" data-act="cfre">다시 확인했어요</button>':"")+"</p>":"");
 }
 function whoChip(n){return '<span class="who"'+whoStyle(n)+">"+esc(n)+"</span>"}
 function saveColor(k){
@@ -295,6 +330,7 @@ function idleDays(d){
   return n>=7?{n:n,t:n+"일째 그대로",tip:"마지막으로 손댄 날 "+shortDate(from)}:null;
 }
 function docOf(id){return S.docs.find(d=>d.id===id)||null}
+function mdText(k){return +k.slice(5,7)+"월 "+ +k.slice(8)+"일"}
 function stampText(ms){const t=new Date(ms);return (t.getMonth()+1)+"."+t.getDate()+" "+String(t.getHours()).padStart(2,"0")+":"+String(t.getMinutes()).padStart(2,"0")}
 /* 내가 마지막으로 연 뒤에 다른 사람이 넣거나 고친 진행 중 서류. 본 때는 이 기기에만 적어 둔다. 처음 쓰는 기기는 그때부터 센다 */
 let dSeen=null;
@@ -485,7 +521,7 @@ function renderList(){
   if(every.length>1||on||favs.length||ui.view!=="list"||ui.pick){
     fh=fv[0]+(ui.view==="board"?"":'<div class="fst" role="group" aria-label="상태로 걸러 보기">'+[["","전체"]].concat(Object.keys(STATUS).map(k=>[k,STATUS[k]]),cnt("fixed")||ui.fSt==="fixed"?[["fixed","수정 완료"]]:[]).map(p=>'<button type="button" data-act="fst" data-k="'+p[0]+'" aria-pressed="'+(ui.fSt===p[0])+'">'+p[1]+" <b>"+cnt(p[0])+"</b></button>").join("")+"</div>")+'<div class="ftl">'+viewHtml()+
       (depts.length>1||ui.fDept?'<select id="fDeptSel" aria-label="부서로 걸러 보기"'+(ui.fDept?' class="on"':"")+'><option value="">모든 부서</option>'+depts.map(n=>'<option value="'+esc(n)+'"'+(n===ui.fDept?" selected":"")+">"+esc(n)+"</option>").join("")+"</select>":"")+
-      (me&&act.length?'<button type="button" class="fme" data-act="fme" aria-pressed="'+!!ui.fMe+'">내가 확인 안 한 것 <b>'+act.filter(d=>inDept(d)&&inQ(d)&&!mine(d)).length+"</b></button>":"")+
+      (me&&act.length?'<button type="button" class="fme" data-act="fme" aria-pressed="'+!!ui.fMe+'" title="이 탭의 진행 중 서류 가운데 확인자에 '+esc(me+ro2(me))+' 안 넣은 것만 봐요">내가 확인 안 한 것 <b>'+act.filter(d=>inDept(d)&&inQ(d)&&!mine(d)).length+"</b></button>":"")+
       '<button type="button" class="fsel" data-act="'+(ui.pick?"pkend":"pkstart")+'" aria-pressed="'+!!ui.pick+'">'+(ui.pick?"고르기 끝":"여러 건 고르기")+"</button>"+
       (ui.fDept||ts.length?'<button type="button" class="link" data-act="fclear">모두 보기</button>':"")+fv[1]+"</div>"+fv[2];
   }
@@ -604,14 +640,20 @@ function ckPut(d,id,p){                        /* 줄 하나의 일부만 저장
   d.ck=Object.assign({},d.ck,{[id]:Object.assign({},(d.ck||{})[id],p)});
   Object.keys(p).forEach(k=>{q["ck."+id+"."+k]=p[k]});return q;
 }
-/* 비목을 바꿔도 이름이 같은 서류의 표시와 메모, 직접 더한 서류는 이어 간다 */
+/* 비목을 바꿔도 이름이 같은 서류의 표시와 메모, 직접 더한 서류는 이어 간다.
+   새 비목에 없는 줄은 표시·메모·날짜를 d.cko 에 따로 두었다가, 그 줄이 있는 비목으로 돌아오면 되살린다. 돌려주는 값: 이번에 빠진 줄 이름 */
 function ckSetCat(d,cat){
-  const old=ckRows(d),t0=old.find(x=>x.id==="top"),ck=ckTop(t0?{top:ckKeep(t0)}:{});
-  CKT[cat].forEach((t,i)=>{ck["r"+i]=Object.assign({n:t[0],o:i},ckKeep(old.find(x=>x.n===t[0])))});
+  const old=ckRows(d),t0=old.find(x=>x.id==="top"),ck=ckTop(t0?{top:ckKeep(t0)}:{}),kept=(d.cko||[]).slice();
+  const has=n=>Object.keys(ck).some(k=>ck[k].n===n);
+  CKT[cat].forEach((t,i)=>{let o=old.find(x=>x.n===t[0]);if(!o||!Object.keys(ckKeep(o)).length){const j=kept.findIndex(x=>x.n===t[0]);if(j>=0)o=kept.splice(j,1)[0]}ck["r"+i]=Object.assign({n:t[0],o:i},ckKeep(o))});
   old.filter(x=>x.own&&!ckStd(cat,x.n)).forEach((x,i)=>{const r=Object.assign({},x,{o:100+i});delete r.id;delete r.p;delete r.x;ck[x.id]=r;if(x.n===CKTOP)delete ck.top});
-  /* 검토 사항에 넣어 둔 줄의 연결도 새 줄로 옮긴다 */
-  const items=d.items.map(t=>{const o=t.ck&&old.find(x=>x.id===t.ck);if(!o)return t;const k=Object.keys(ck).find(k=>ck[k].n===o.n),n=Object.assign({},t);n.ck=k||null;return n});
-  d.sp="";d.ck=ck;d.ckCat=cat;patch("docs",d.id,Object.assign({ck:ck,ckCat:cat},putArr(d,"items",items)));
+  const gone=old.filter(x=>!has(x.n)&&Object.keys(ckKeep(x)).length);
+  gone.forEach(x=>{const j=kept.findIndex(y=>y.n===x.n),v=Object.assign({n:x.n},ckKeep(x));if(j>=0)kept[j]=v;else kept.push(v)});
+  /* 검토 사항에 넣어 둔 줄의 연결도 새 줄로 옮긴다. 줄이 빠지면 이름(cn)을 남겨 두었다가 돌아왔을 때 다시 잇는다 */
+  const id=n=>Object.keys(ck).find(k=>ck[k].n===n)||null;
+  const items=d.items.map(t=>{const o=t.ck&&old.find(x=>x.id===t.ck),nm=o?o.n:!t.ck&&t.cn;if(!nm)return t;const k=id(nm),n=Object.assign({},t);n.ck=k;if(k)delete n.cn;else n.cn=nm;return n});
+  d.sp="";d.ck=ck;d.ckCat=cat;d.cko=kept.slice(-60);patch("docs",d.id,Object.assign({ck:ck,ckCat:cat,cko:d.cko},putArr(d,"items",items)));
+  return gone.map(x=>x.n);
 }
 /* 메모 하나가 검토 사항에서 쓰는 글 */
 function ckText(r,t){return r.n+(t?": "+t:" 재검토")}
@@ -817,8 +859,19 @@ function copyText(t,msg,ok){
   try{navigator.clipboard.writeText(t).then(()=>{toast(msg);if(ok)ok()},no)}catch(e){no()}
 }
 function makeSend(d,msg){const t=sendText(d);if(!t)return false;ui.send=t;renderSheet();const n=$("sendTx");if(n)n.scrollIntoView({block:"nearest"});copyText(t,msg,()=>sentLog(d.id));return true}
-/* 부서에 보낼 글을 언제 누가 복사했는지 남긴다(마지막 것과 몇 번째인지) */
-function sentLog(id){const d=docOf(id);if(!d)return;d.snt={at:clock(),by:ui.name,n:((d.snt||{}).n||0)+1};patch("docs",id,{snt:d.snt});if(ui.open===id)renderSheet()}
+/* 부서에 보낼 글을 언제 누가 복사했는지 남긴다(마지막 것과 몇 번째인지). 반송 중이면 이번 회차에 보낸 항목도 맞춰 둔다 */
+function sentLog(id){const d=docOf(id);if(!d)return;d.snt={at:clock(),by:ui.name,n:((d.snt||{}).n||0)+1};const q={snt:d.snt},c=d.status==="return"?rhOf(d).pop():null;
+  if(c&&c.at>=(d.rat||0)){const l=rhList(d);d.rh=Object.assign({},d.rh,{[c.k]:Object.assign({},d.rh[c.k],{l:l,s:d.snt.at})});q["rh."+c.k+".l"]=l;q["rh."+c.k+".s"]=d.snt.at}
+  patch("docs",id,q);if(ui.open===id)renderSheet()}
+/* ---------- 반송 회차 ----------
+   반송으로 바꿀 때마다 그때 남아 있던 검토 사항을 d.rh 에 한 벌씩 남긴다: {r때:{at, by, l:[{i:항목, t:글}], s:글을 복사한 때}}. 메모는 내부용이라 넣지 않는다 */
+function rhOf(d){const h=d.rh||{};return Object.keys(h).filter(k=>h[k]&&h[k].at).map(k=>Object.assign({},h[k],{k:k})).sort((x,y)=>x.at-y.at)}
+function rhList(d){return d.items.filter(i=>!i.ok&&i.text.trim()).map(i=>({i:i.id,t:i.text.trim()}))}
+function rhNew(d,q){const k="r"+uid(),v={at:clock(),by:ui.name,l:rhList(d)};d.rh=Object.assign({},d.rh,{[k]:v});q["rh."+k]=v;return k}
+function rhHtml(d){
+  const l=rhOf(d);if(!l.length)return "";const now=new Map(d.items.map(i=>[i.id,i]));
+  return '<div class="rh"><button type="button" class="pdn" data-act="rh" aria-expanded="'+!!ui.rh+'">'+CHEV+"반송 기록 "+l.length+"번</button>"+(ui.rh?'<ol>'+l.map((v,n)=>[v,n]).reverse().map(([v,n])=>"<li><p><b>"+(n+1)+"차</b> "+esc(stampText(v.at)+(v.by?" "+v.by:""))+(v.s?"":"<em>보낼 글은 복사하지 않음</em>")+"</p>"+(Array.isArray(v.l)&&v.l.length?"<ul>"+v.l.map(x=>{const i=now.get(x.i);return "<li"+(i&&i.ok?' class="ok"':"")+">"+esc(x.t)+(!i?"<em>목록에서 지움</em>":i.ok?"<em>수정 확인</em>":"")+"</li>"}).join("")+"</ul>":'<p class="hint">그때 적힌 검토 사항이 없었어요.</p>')+"</li>").join("")+"</ol>":"")+"</div>";
+}
 function sentHtml(d){const s=d.snt;return s&&s.at?'<p class="hint snt">보낼 글 복사: '+esc(stampText(s.at)+(s.by?" "+s.by:"")+(s.n>1?" ("+s.n+"번째)":""))+"</p>":""}
 function sendHtml(){return ui.send?'<div class="sendbox"><div class="sh"><b>부서에 보낼 글</b><span>고친 뒤 다시 복사할 수 있어요</span></div><textarea id="sendTx" rows="4" aria-label="부서에 보낼 글">'+esc(ui.send)+'</textarea><div class="sa"><button type="button" class="btn" data-act="sendcopy">다시 복사</button><button type="button" class="ghost" data-act="sendclose">닫기</button></div></div>':""}
 
@@ -884,7 +937,7 @@ function renderSheet(remote){
   let h='<div class="band '+d.type+'"><span class="bt"><select id="fType" aria-label="서류 종류 바꾸기" title="다른 탭으로 옮기기">'+TYPES.map(t=>'<option value="'+t.k+'"'+(t.k===d.type?" selected":"")+">"+t.name+"</option>").join("")+'</select><span id="sheetType">'+esc([d.done?"완료 보관":"",whoLine(d,true)].filter(Boolean).join(" · "))+'</span><span class="btt" id="bandTt">'+bandTitle(d)+'</span></span>'+navHtml()+'<button type="button" data-act="close" aria-label="닫기">'+XICON+"</button></div>"+
   '<div class="sheet-body">'+
   '<textarea class="f-title" id="fTitle" data-f="title" rows="1" placeholder="건명 (문서 번호가 있으면 앞에)" aria-label="건명" maxlength="120">'+esc(d.title)+'</textarea>'+
-  (sim&&d.program?'<p class="prg"><b>프로그램</b>'+esc(d.program)+"</p>":"")+sibHtml(d)+dupHtml(d)+'<div class="two"><div class="ta"><div><div class="lab" id="stLab" style="margin-bottom:6px">상태</div><div class="seg" role="group" aria-labelledby="stLab">';
+  (sim&&d.program?'<p class="prg"><b>프로그램</b>'+esc(d.program)+"</p>":"")+sibHtml(d)+dupHtml(d)+cfoHtml(d)+'<div class="two"><div class="ta"><div><div class="lab" id="stLab" style="margin-bottom:6px">상태</div><div class="seg" role="group" aria-labelledby="stLab">';
   Object.keys(STATUS).forEach(k=>{h+='<button type="button" class="'+k+'" data-act="status" data-k="'+k+'" aria-pressed="'+(d.status===k)+'">'+STATUS[k]+"</button>"});
   h+="</div></div>"+cfHtml(d)+
   '<div class="fields'+(one?" one":"")+'">'+
@@ -898,7 +951,7 @@ function renderSheet(remote){
   '</div>'+(d.type==="exp"?'<div class="tc">'+ckHtml(d)+"</div>":"")+'<div class="tb">'+(d.type==="exp"?warnHtml(d):"");
   SECS.forEach(s=>{
     const its=d.items,ok=its.filter(i=>i.ok).length;
-    h+='<div class="sec"><h4>'+s.name+(its.length?"<small>"+ok+"/"+its.length+"</small>":"")+(ok<its.length?'<button type="button" class="ghost sendb" data-act="sendmk">부서에 보낼 글 복사</button>':"")+'</h4>'+sentHtml(d)+sendHtml()+'<ul class="items">';
+    h+='<div class="sec"><h4>'+s.name+(its.length?"<small>"+ok+"/"+its.length+"</small>":"")+(ok<its.length?'<button type="button" class="ghost sendb" data-act="sendmk">부서에 보낼 글 복사</button>':"")+'</h4>'+sentHtml(d)+sendHtml()+rhHtml(d)+'<ul class="items">';
     its.forEach(i=>{h+='<li data-key="it-'+esc(i.id)+'" class="it'+(i.ok?" on":"")+'"><button type="button" class="box'+(i.ok?" on":"")+'" data-act="tick" data-id="'+i.id+'" aria-pressed="'+!!i.ok+'" aria-label="'+esc(i.text)+'">'+CHECK+'</button><span class="txw"><textarea class="tx" rows="1" data-it="'+i.id+'" aria-label="'+s.name+' 항목 고치기" maxlength="500">'+esc(i.text)+"</textarea>"+edby(i)+"</span>"+(i.by?whoChip(i.by):"")+'<button type="button" class="x" data-act="itdel" data-id="'+i.id+'" aria-label="'+esc(i.text)+' 삭제">'+XICON+"</button></li>"});
     h+='</ul><form class="addit" data-sec="'+s.k+'" autocomplete="off"><textarea rows="1" id="add-'+s.k+'" placeholder="'+(FINE?"틀린 부분 적고 Enter":"틀린 부분 적기")+'"'+(FINE?' title="Enter로 추가, 줄 바꿈은 Shift+Enter"':"")+' aria-label="'+s.name+' 항목 적기" maxlength="500"></textarea><button class="btn" type="submit">추가</button></form></div>';
   });
@@ -908,7 +961,7 @@ function renderSheet(remote){
   notes.forEach(n=>{h+='<li data-key="nt-'+esc(n.id)+'" class="it"><span class="txw"><textarea class="tx" rows="1" data-note="'+n.id+'" aria-label="메모 고치기" maxlength="1000">'+esc(n.text)+"</textarea>"+edby(n)+"</span>"+(n.by?whoChip(n.by):"")+(n.at?'<span class="when">'+shortDate(n.at)+"</span>":"")+'<button type="button" class="x" data-act="notedel" data-id="'+n.id+'" aria-label="'+esc(n.text)+' 삭제">'+XICON+"</button></li>"});
   h+='</ul><form class="addit" data-sec="note" autocomplete="off"><textarea rows="1" id="add-note" placeholder="'+(FINE?"메모 적고 Enter":"메모 적기")+'"'+(FINE?' title="Enter로 추가, 줄 바꿈은 Shift+Enter"':"")+'  aria-label="메모 적기" maxlength="1000"></textarea><button class="btn" type="submit">추가</button></form></div>'+
   histHtml(d)+'<div class="acts"><span class="acts-main"><button type="button" class="btn save" data-act="save">'+(ui.isNew?"등록":"저장하고 닫기")+"</button>"+
-  (!d.done&&d.status!=="return"&&(d.items.some(i=>!i.ok)||ckUnsent(d).length)?'<button type="button" class="btn ret" data-act="status" data-k="return" title="반송으로 바꾸고 부서에 보낼 글을 복사해요">반송</button>':"")+
+  (!d.done&&d.status!=="return"&&(d.items.some(i=>!i.ok)||ckUnsent(d).length)?'<button type="button" class="btn ret" data-act="status" data-k="return" title="반송으로 바꾸고 부서에 보낼 글을 복사해요">반송<span class="lng">하기</span></button>':"")+
   (d.done?'<button type="button" class="ghost" data-act="undone" data-id="'+d.id+'">다시 진행 중으로</button>':'<button type="button" class="btn" data-act="done" data-id="'+d.id+'">완료<span class="lng">로 표시</span></button>')+"</span>"+
   (ui.confirmDel?'<span><button type="button" class="del" data-act="delyes">정말 삭제</button><button type="button" class="link" data-act="delno" style="margin-left:8px">취소</button></span>':'<button type="button" class="del" data-act="del">삭제</button>')+"</div></div></div></div>";
   const cn=same&&$("ckNew")?$("ckNew").value:"";$("sheet").classList.toggle("wide",d.type==="exp"&&!!d.ckCat);
@@ -942,7 +995,7 @@ function dupHtml(d){const k=flat(d.title),x=k.length>7&&S.docs.find(o=>o!==d&&o.
 function openDoc(id,isNew,keep){
   if(!isNew&&!docOf(id)){if(raw.done)toast("지워졌거나 없는 서류예요.");else needDone(()=>{if(docOf(id))openDoc(id,false,keep);else toast("지워졌거나 없는 서류예요.")});return}
   if(!isNew&&docOf(id).done)needDone();if(ui.open!==id)offToast();
-  if(!keep)ui.nav=isNew?[]:ui.ord.open.includes(id)?ui.ord.open.slice():ui.ord.done.includes(id)?ui.ord.done.slice():[];seenDoc(id);ui.open=id;ui.ckChg=false;ckTouch.clear();ckOpen.clear();Object.keys(ckFresh).forEach(k=>delete ckFresh[k]);ui.isNew=!!isNew;ui.confirmDel=false;ui.send="";renderSheet();if(isNew){const t=$("fTitle");if(t)t.focus()}}
+  if(!keep)ui.navD=!isNew&&!ui.ord.open.includes(id)&&ui.ord.done.includes(id);if(!keep)ui.nav=isNew?[]:ui.ord.open.includes(id)?ui.ord.open.slice():ui.ord.done.includes(id)?ui.ord.done.slice():[];seenDoc(id);ui.open=id;ui.ckChg=false;ckTouch.clear();ckOpen.clear();Object.keys(ckFresh).forEach(k=>delete ckFresh[k]);ui.isNew=!!isNew;ui.confirmDel=false;ui.send="";ui.rh=false;delete sent[id];renderSheet();if(isNew){const t=$("fTitle");if(t)t.focus()}}
 /* 덜 끝난 서류를 완료하려고 하면 무엇이 몇 건 남았는지 보여 주고 물어본다 */
 let doneOk="";
 function leftOf(d){return {ck:ckRows(d).filter(r=>!r.s).map(r=>r.n).concat(ckUnsent(d).map(r=>r.n+" 재검토")),it:d.items.filter(i=>!i.ok).map(i=>i.text)}}
@@ -954,7 +1007,7 @@ function askDone(d){
   $("ask").showModal();return true;
 }
 /* 연 채로 앞뒤 서류로: 목록에 보이던 순서대로. 넘어가기 전에 닫을 때와 똑같이 저장한다 */
-function navAt(){const l=ui.nav.filter(docOf),i=l.indexOf(ui.open);return {l:l,i:i}}
+function navAt(){const l=ui.nav.filter(k=>{const d=docOf(k);return d&&(k===ui.open||!!d.done===!!ui.navD)}),i=l.indexOf(ui.open);return {l:l,i:i}}
 function navHtml(){const n=navAt();if(n.i<0||n.l.length<2)return "";
   const b=(k,lab,p,off)=>'<button type="button" data-act="'+k+'" aria-label="'+lab+'" title="'+lab+'"'+(off?" disabled":"")+'><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+p+'"/></svg></button>';
   return '<span class="dnav">'+b("dprev","앞 서류","m10 3-5 5 5 5",!n.i)+"<span>"+(n.i+1)+" / "+n.l.length+"</span>"+b("dnext","다음 서류","m6 3 5 5-5 5",n.i===n.l.length-1)+"</span>";
@@ -1341,7 +1394,29 @@ function trashHtml(){
   h+='<p class="hint">지운 지 30일이 지나면 사라져요.</p></section><section class="sr"><h5>자동 백업</h5>';
   const l=(bkInfo&&bkInfo.list||[]).slice().reverse();
   h+=l.length?'<ul class="trl">'+l.map(k=>'<li><span class="t">'+esc(longDate(k.d))+"<small>서류 "+(+k.docs)+" · 일정 "+(+k.events)+" · 메모 "+(+k.memos)+'</small></span><button type="button" class="ghost" data-act="bkget" data-k="'+esc(k.d)+'">엑셀로 받기</button></li>').join("")+"</ul>":'<p class="hint">아직 백업이 없어요.</p>';
-  return h+'<p class="hint">일주일에 한 번 저절로 저장하고 최근 8개를 남겨요. 백업은 사이트와 같은 저장소에 있으니, 중요한 때는 엑셀로도 받아 두세요.</p></section></div>';
+  return h+'<p class="hint">일주일에 한 번 저절로 저장하고 최근 8개를 남겨요. 엑셀은 읽기용이라 다시 넣을 수는 없어요.</p></section><section class="sr"><h5>복구 파일</h5><div class="bkb"><button type="button" class="btn" data-act="bkfile">복구 파일 받기</button><button type="button" class="ghost" data-act="bkload">복구 파일로 되살리기</button><input type="file" id="bkIn" accept=".json,application/json" hidden aria-label="복구 파일 고르기"></div><p class="hint">자동 백업은 사이트와 같은 저장소에 있어서, 저장소가 통째로 없어지면 함께 사라져요. 한 달에 한 번쯤 복구 파일을 받아 학교 PC에 두세요. 팀 자료가 모두 들어 있으니 남에게 보내지 마세요. 되살릴 때는 지금 없는 것만 넣고, 있는 것은 바꾸지 않아요.</p></section></div>';
+}
+/* 복구 파일: 서류(완료 보관까지)·일정·메모 전체를 한 파일로 받는다. 되살릴 때는 지금 없고 휴지통에도 없는 것만 넣는다 */
+const BKC=[["docs","서류"],["events","일정"],["memos","메모"]];let bkAdd=null;
+async function bkAll(){flushAll();return Promise.all(BKC.map(c=>getDocs(collection(db,"rooms",ui.room,c[0])).then(s=>s.docs.map(x=>{const o=Object.assign({},x.data(),{id:x.id});delete o.ut;return o}))))}
+async function bkFile(){
+  const l=await bkAll(),o={app:"review-note",v:1,at:clock()};BKC.forEach((c,i)=>{o[c[0]]=l[i]});
+  const u=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:"application/json"})),n=document.createElement("a");n.href=u;n.download="업무노트_복구파일_"+TODAY+".json";document.body.appendChild(n);n.click();n.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);
+  toast("복구 파일을 받았어요. 서류 "+l[0].length+", 일정 "+l[1].length+", 메모 "+l[2].length+"건이 들어 있어요.");
+}
+async function bkRead(f){
+  let o=null;try{o=JSON.parse(await f.text())}catch(e){}
+  if(!o||o.app!=="review-note"||!BKC.every(c=>Array.isArray(o[c[0]]))){toast("업무 노트의 복구 파일이 아니에요. '복구 파일 받기'로 받은 파일을 골라 주세요.");return}
+  const room=ui.room,r=await Promise.all([bkAll(),allTrash()]);if(room!==ui.room)return;const bin=new Set(r[1].map(t=>t.id));let skip=0;
+  bkAdd=BKC.map((c,i)=>{const have=new Set(r[0][i].map(x=>x.id));return o[c[0]].filter(x=>{if(!x||typeof x!=="object"||typeof x.id!=="string"||!/^[\w-]{1,60}$/.test(x.id)||have.has(x.id))return false;if(bin.has(x.id)){skip++;return false}return true})});
+  const n=bkAdd.map(x=>x.length),all=n[0]+n[1]+n[2],nm=bkAdd[0].map(x=>x.title||"제목 없는 서류").concat(bkAdd[1].map(x=>"일정: "+x.title),bkAdd[2].map(x=>"메모: "+cut(x.text,30))),bin2=skip?" 휴지통에 있는 "+skip+"건은 빼요.":"";
+  if(!all){bkAdd=null;toast("파일에 있는 것이 모두 지금 노트에 있어요. 되살릴 것이 없어요."+bin2);return}
+  $("ask").innerHTML='<h3 id="askT">지금 없는 '+all+"건을 되살릴까요?</h3><p>"+esc((o.at?stampText(o.at)+"에 받은 파일이에요. ":"")+BKC.map((c,i)=>n[i]?c[1]+" "+n[i]+"건":"").filter(Boolean).join(", ")+"이 노트에 없어요. 있는 것은 바꾸지 않아요."+bin2)+'</p><ol class="ask-l">'+nm.slice(0,6).map(t=>"<li>"+esc(cut(t,60))+"</li>").join("")+"</ol>"+(all>6?"<p>외 "+(all-6)+"건</p>":"")+'<div class="ask-b"><button type="button" class="ghost" data-act="bkrestore">되살리기</button><button type="button" class="btn" data-act="askno" autofocus>취소</button></div>';
+  $("ask").showModal();
+}
+function bkRestore(){
+  const l=bkAdd;bkAdd=null;if(!l)return;let n=0;
+  l.forEach((x,i)=>x.forEach(o=>{const c=BKC[i][0],v=c==="memos"?Object.assign({text:"",by:"",ts:0},o):shape(c,o.id,o);delete v.ut;create(c,v);n++}));toast(n+"건을 되살렸어요.");
 }
 async function autoBackup(){
   if(bkTried||!memosLoaded||!meta.docs||!meta.events||meta.docs.fromCache||meta.events.fromCache||!S.docs.length)return;
@@ -1385,6 +1460,7 @@ function setOffk(){
   if(unsent()){toast("아직 올라가지 않은 내용이 있어요. 잠시 뒤에 꺼 주세요.");return}
   lsSet(KEY+"-offline",null);lsSet(KEY+"-wipe","1");restart("끊겨도 남기기를 끄고, 이 기기에 남긴 자료를 지웠어요.");
 }
+const WVER="1.0.0";           /* 나눠 주는 위젯 설치 파일의 버전 */
 function menuHtml(){
   const it=(act,ic,t,s,c)=>'<li'+(c?' class="'+c+'"':"")+'><button type="button" data-act="'+act+'">'+ic+"<span><b>"+t+"</b><small>"+s+"</small></span></button></li>";
   return '<div class="band neutral"><span>메뉴</span><button type="button" data-act="pclose" aria-label="닫기">'+XICON+'</button></div><div class="sheet-body"><ul class="mn">'+
@@ -1397,7 +1473,7 @@ function menuHtml(){
     (remCan()?it("remind",MI.bell,'일정 미리 알림<em class="onoff'+(remOn()?" on":"")+'">'+(remOn()?"켜짐":"꺼짐")+"</em>","사이트가 켜져 있는 동안 일정 "+REMB+"분 전에 PC 알림으로 알려 줘요","keyonly"):"")+
     it("keys",MI.keys,"단축키","자판으로 더 빠르게 쓰는 방법이에요","keyonly")+
     it("trash",MI.trash,"휴지통 · 백업","지운 것을 되살리거나 지난 백업을 받아요")+
-    '<li class="pconly"><a href="download/UpmuNoteWidget-Setup.exe" download data-act="wdl">'+MI.widget+"<span><b>바탕화면 위젯 받기</b><small>윈도우 PC용 설치 파일(약 100MB)이에요. 보호 창이 뜨면 '추가 정보 → 실행'을 눌러요</small></span></a></li></ul></div>";
+    '<li class="pconly"><a href="download/UpmuNoteWidget-Setup.exe" download data-act="wdl">'+MI.widget+"<span><b>바탕화면 위젯 받기</b><small>윈도우 PC용 설치 파일(버전 "+WVER+", 약 100MB)이에요. 이 메뉴에서 받은 것만 쓰세요. 설치할 때 보호 경고가 뜨면 멈추고 사업단 담당자에게 먼저 확인하세요</small></span></a></li></ul></div>";
 }
 function panelOn(){return PANELS.some(k=>ui[k])}
 
@@ -1544,6 +1620,7 @@ function enter(code){
   renderName();connect();renderAll();tabIntoView();moveOld();
 }
 function showGate(){
+  flushAll();
   ui.big=false;ui.lq="";ui.nav=[];renderBig();
   unsub.forEach(f=>f());unsub=[];ui.room="";S.docs=[];S.events=[];S.log=[];ui.people=false;ui.feed=false;ui.search=false;ui.talk=false;ui.menu=false;ui.stats=false;ui.trash=false;ui.day=false;ui.keys=false;ui.did=ui.hist=null;ui.pick=null;document.body.classList.remove("picking");$("pbar").hidden=true;trashList=bkInfo=null;S.talk=[];ui.q="";panelMode="";$("pscrim").hidden=true;renderBell();
   $("topBtns").hidden=true;$("gate").hidden=false;$("main").hidden=true;$("note").hidden=true;$("nameBar").hidden=true;$("failBar").hidden=true;
@@ -1581,39 +1658,52 @@ const TCOL=[
 ];
 function tableSort(l){const c=TCOL.find(x=>x.k===ui.sort.k);if(!c)return l;const s=ui.sort.d;return l.map((d,i)=>[d,c.v(d),i]).sort((x,y)=>(typeof x[1]==="string"?x[1].localeCompare(y[1],"ko"):x[1]-y[1])*s||x[2]-y[2]).map(x=>x[0])}
 function tableHtml(l,ts,hit){
+  const tw=twins(l);
   const cs=TCOL.filter(c=>!c.exp||ui.tab==="exp");
   return '<li class="tbw"><table class="tb-l"><thead><tr>'+(ui.pick?"<th class=\"tpk\"><span class=\"vhid\">고르기</span></th>":"")+cs.map(c=>{const on=ui.sort.k===c.k;return '<th class="x-'+c.k+'" aria-sort="'+(on?ui.sort.d>0?"ascending":"descending":"none")+'"><button type="button" data-act="tsort" data-k="'+c.k+'">'+c.n+'<i aria-hidden="true">'+(on?ui.sort.d>0?"▲":"▼":"")+"</i></button></th>"}).join("")+"</tr></thead><tbody>"+
     l.map(d=>{const s=splitTitle(d.title),t=x=>ts.length?hl(x,ts):esc(x),on=ui.pick&&ui.pick.has(d.id),rd=rtDays(d)||idleDays(d);
       return '<tr data-act="'+(ui.pick?"pk":"open")+'" data-id="'+d.id+'"'+(on?' class="on"':"")+">"+(ui.pick?'<td class="tpk"><i class="pk'+(on?" on":"")+'">'+CHECK+"</i></td>":"")+cs.map(c=>c.k==="title"
-        ?'<td class="x-title"><button type="button" class="tt-b" data-act="'+(ui.pick?"pk":"open")+'" data-id="'+d.id+'"'+(ui.pick?' aria-pressed="'+!!on+'"':"")+' title="'+esc(d.title)+'">'+(docChanged(d)?'<i class="nwd"></i>':"")+(d.pin?'<i class="tpin" title="고정">'+PIN+"</i>":"")+"<b>"+(s[1]?t(s[1]):"제목 없는 서류")+"</b>"+(s[0]?"<small>"+t(s[0])+"</small>":"")+"</button>"+hitHtml(d,ts,hit.get(d.id)||[])+"</td>"
+        ?'<td class="x-title"><button type="button" class="tt-b" data-act="'+(ui.pick?"pk":"open")+'" data-id="'+d.id+'"'+(ui.pick?' aria-pressed="'+!!on+'"':"")+' title="'+esc(d.title)+'">'+(docChanged(d)?'<i class="nwd"></i>':"")+(d.pin?'<i class="tpin" title="고정">'+PIN+"</i>":"")+"<b>"+(s[1]?t(s[1]):"제목 없는 서류")+"</b>"+(s[0]?"<small"+(tw.has(d.id)?' class="full"':"")+">"+t(s[0])+"</small>":"")+"</button>"+hitHtml(d,ts,hit.get(d.id)||[])+"</td>"
         :'<td class="x-'+c.k+'">'+(c.h(d)||'<span class="tn0">—</span>')+(c.k==="st"&&rd?'<small class="rd2" title="'+esc(rd.tip)+'">'+rd.t+"</small>":"")+"</td>").join("")+"</tr>"}).join("")+"</tbody></table></li>";
 }
 /* 보드: 상태마다 한 칸. 카드를 끌어 옮기면 상태가 바뀐다(휴대폰은 길게 눌러서) */
-const BCOL=[["review","검토중"],["return","반송"],["fixed","수정 완료"]];
+/* 지금 보이는 목록에서 건명의 뒤쪽이 같은 서류들 */
+function twins(l){const m=new Map();l.forEach(d=>{const k=flat(splitTitle(d.title)[1]);if(k)m.set(k,(m.get(k)||[]).concat([d.id]))});const s=new Set();m.forEach(v=>{if(v.length>1)v.forEach(i=>s.add(i))});return s}
+const BCOL=[["review","검토중",""],["return","반송",""],["fixed","수정 완료","원본을 다시 확인할 차례"]];
 function boardHtml(l,ts,hit){
+  const tw=twins(l);
   const card=d=>{const s=splitTitle(d.title),t=x=>ts.length?hl(x,ts):esc(x),on=ui.pick&&ui.pick.has(d.id),rd=rtDays(d)||idleDays(d),c=d.ckCat?ckCount(d):null,ok=d.items.filter(i=>i.ok).length;
     return '<button type="button" class="cd'+(on?" on":"")+'" data-act="'+(ui.pick?"pk":"open")+'" data-id="'+d.id+'"'+(ui.pick?' aria-pressed="'+!!on+'"':' data-drag="card" data-did="'+d.id+'"')+">"+(ui.pick?'<i class="pk'+(on?" on":"")+'">'+CHECK+"</i>":"")+
-      '<span class="cd-t">'+(docChanged(d)?'<i class="nwd"></i>':"")+(d.pin?'<i class="tpin" title="고정">'+PIN+"</i>":"")+(s[1]?t(s[1]):"제목 없는 서류")+"</span>"+(s[0]?'<span class="cd-p">'+t(s[0])+"</span>":"")+hitHtml(d,ts,hit.get(d.id)||[])+
+      '<span class="cd-t">'+(docChanged(d)?'<i class="nwd"></i>':"")+(d.pin?'<i class="tpin" title="고정">'+PIN+"</i>":"")+(s[1]?t(s[1]):"제목 없는 서류")+"</span>"+(s[0]?'<span class="cd-p'+(tw.has(d.id)?" full":"")+'">'+t(s[0])+"</span>":"")+hitHtml(d,ts,hit.get(d.id)||[])+
       '<span class="cd-m">'+esc([d.dept,d.date?shortDate(d.date)+" 처리":""].filter(Boolean).join(" · "))+"</span>"+
       '<span class="cd-f">'+(c&&c.all?"<em>서류 <b>"+c.ok+"</b>/"+c.all+"</em>":"")+(d.items.length?"<em>수정 <b>"+ok+"</b>/"+d.items.length+"</em>":"")+(rd?'<em class="rd2">'+rd.t+"</em>":"")+cfOf(d).map(whoChip).join("")+"</span></button>"};
-  return '<li class="bdw"><div class="bd">'+BCOL.map(c=>{const x=l.filter(d=>stKey(d)===c[0]);return '<section class="bdc '+c[0]+'" data-drop="card" data-k="'+c[0]+'" aria-label="'+c[1]+'"><h3><span class="st '+c[0]+'">'+c[1]+"</span><b>"+x.length+"</b></h3>"+(x.map(card).join("")||'<p class="bde">없어요</p>')+"</section>"}).join("")+
+  return '<li class="bdw"><div class="bd">'+BCOL.map(c=>{const x=l.filter(d=>stKey(d)===c[0]);return '<section class="bdc '+c[0]+'" data-drop="card" data-k="'+c[0]+'" aria-label="'+c[1]+'"><h3><span class="st '+c[0]+'">'+c[1]+"</span><b>"+x.length+"</b>"+(c[2]?"<small>"+c[2]+"</small>":"")+"</h3>"+(x.map(card).join("")||'<p class="bde">없어요</p>')+"</section>"}).join("")+
     (ui.pick?"":'<section class="bdc end" data-drop="card" data-k="done" aria-label="완료"><h3><span>완료</span></h3><p class="bde">카드를 여기로 끌면 완료 보관으로 가요</p></section>')+"</div></li>";
 }
-function cardMove(id,k){
+function cardMove(id,k,sure){
   const d=docOf(id);if(!d||d.done||stKey(d)===k)return;
   if(k==="done"){run("done",{id:id});return}
-  const was={status:d.status,rat:d.rat},w0=d.items,back=()=>{const n=docOf(id);if(!n)return;const u=Object.assign({},was);Object.assign(n,was);if(k==="fixed")Object.assign(u,putArr(n,"items",n.items.map(i=>{const o=w0.find(v=>v.id===i.id);return o?Object.assign({},i,{ok:!!o.ok}):i})));patch("docs",id,u);renderAll()};
+  const was={status:d.status,rat:d.rat},left=d.items.filter(i=>!i.ok),re=[];
+  const back=()=>{const n=docOf(id);if(!n)return;const u=n.status===now.status&&n.rat===now.rat?Object.assign({},was):{},kept=!Object.keys(u).length&&was.status!==now.status;Object.assign(n,u);
+    if(now.rk&&u.status){n.rh=Object.assign({},n.rh,{[now.rk]:null});u["rh."+now.rk]=null}
+    if(k==="fixed"){const ids=new Set(left.map(i=>i.id));Object.assign(u,putArr(n,"items",n.items.map(i=>ids.has(i.id)&&i.ok?Object.assign({},i,{ok:false}):i)));re.forEach(q=>{if(((n.ck||{})[q]||{}).s==="ok")Object.assign(u,ckPut(n,q,{s:"re"}))})}
+    if(Object.keys(u).length)patch("docs",id,u);renderAll();if(kept)toast(KEPT+".")},now={};
   if(k==="fixed"){
     if(!d.items.length){toast("검토 사항이 없는 서류예요. 검토 사항을 적은 뒤에 '수정 완료'로 옮길 수 있어요.");return}
-    const n=d.items.filter(i=>!i.ok).length,q=putArr(d,"items",d.items.map(i=>i.ok?i:Object.assign({},i,{ok:true})));
-    ckRows(d).filter(r=>r.s==="re").forEach(r=>Object.assign(q,ckPut(d,r.id,{s:"ok"})));const cks=ckRows(d);void cks;
+    /* 끌기만으로 남은 항목이 모두 고친 것이 되지 않게 먼저 물어본다 */
+    if(left.length&&!sure){
+      $("ask").innerHTML='<h3 id="askT">남은 검토 사항이 '+left.length+"건 있어요</h3><p>"+esc(d.title||"제목 없는 서류")+'</p><ol class="ask-l">'+left.slice(0,6).map(i=>"<li>"+esc(cut(i.text,60))+"</li>").join("")+"</ol>"+(left.length>6?"<p>외 "+(left.length-6)+"건</p>":"")+'<div class="ask-b"><button type="button" class="ghost" data-act="fixall" data-id="'+id+'">모두 고친 것으로 표시</button><button type="button" class="btn" data-act="fixopen" data-id="'+id+'" autofocus>서류 열어 확인하기</button></div>';
+      $("ask").showModal();return;
+    }
+    const q=left.length?putArr(d,"items",d.items.map(i=>i.ok?i:Object.assign({},i,{ok:true}))):{};
+    ckRows(d).filter(r=>r.s==="re").forEach(r=>{re.push(r.id);Object.assign(q,ckPut(d,r.id,{s:"ok"}))});
     if(d.status!=="return"){d.status="return";d.rat=clock();q.status="return";q.rat=d.rat}
-    patch("docs",id,q);logDoc("edit",d,{w:["fix","검토 사항 "+n+"건 모두 수정 완료"]});renderAll();toast("검토 사항 "+n+"건을 모두 끝난 것으로 표시했어요.",back);return;
+    now.status=d.status;now.rat=d.rat;patch("docs",id,q);logDoc("edit",d,{w:["fix","검토 사항 "+left.length+"건 모두 수정 완료"]});renderAll();toast(left.length?"검토 사항 "+left.length+"건을 모두 끝난 것으로 표시했어요.":"'수정 완료'로 옮겼어요.",back);return;
   }
   if(k==="return"&&fixed(d)){toast("검토 사항이 모두 끝나서 '수정 완료'에 있어요. 서류를 열어 덜 된 항목의 체크를 풀면 반송으로 돌아가요.");return}
-  d.status=k;d.rat=k==="return"?clock():0;const q={status:k,rat:d.rat},me=k==="return"?autoCf(d,q):"";
+  d.status=k;d.rat=k==="return"?clock():0;const q={status:k,rat:d.rat};if(k==="return")now.rk=rhNew(d,q);const me=k==="return"?autoCf(d,q):"";now.status=k;now.rat=d.rat;
   patch("docs",id,q);logDoc("status",d,{st:k});renderAll();
-  toast("'"+STATUS[k]+"'"+ro(STATUS[k])+" 옮겼어요."+(me?" 확인자에 "+me+"도 넣었어요.":""),()=>{const n=docOf(id),u={};if(n&&me&&autoCf(n,u,false))patch("docs",id,u);back()},"",k==="return"&&d.items.some(i=>!i.ok)?{lab:"보낼 글 복사",fn:()=>{const n=docOf(id);if(n&&!makeSend(n,"부서에 보낼 글을 복사했어요. 붙여넣기만 하면 돼요."))toast("보낼 검토 사항이 없어요.")}}:null);
+  toast("'"+STATUS[k]+"'"+ro(STATUS[k])+" 옮겼어요."+(me?" 확인자에 "+me+"도 넣었어요.":""),()=>{const n=docOf(id),u={};if(n&&me&&autoCf(n,u,false))patch("docs",id,u);if(n&&n.status===k)logDoc("status",n,{st:was.status});back()},"",k==="return"&&d.items.some(i=>!i.ok)?{lab:"보낼 글 복사",fn:()=>{const n=docOf(id);if(n&&!makeSend(n,"부서에 보낼 글을 복사했어요. 붙여넣기만 하면 돼요."))toast("보낼 검토 사항이 없어요.")}}:null);
 }
 
 /* ---------- 조건 저장: 자주 거르는 조건에 이름을 붙여 두고 한 번에 부른다 (이 기기에만) ---------- */
@@ -1635,8 +1725,8 @@ function pickShown(){return [...$("rows").querySelectorAll('[data-act="pk"]'),..
 function renderPick(){
   const b=$("pbar");if(!ui.pick||ui.tab===MEMO){b.hidden=true;return}
   [...ui.pick].forEach(i=>{if(!docOf(i))ui.pick.delete(i)});
-  const l=[...ui.pick].map(docOf),n=l.length,all=pickShown(),every=all.length>0&&all.every(i=>ui.pick.has(i)),off=n?"":" disabled",pin=l.some(d=>!d.pin),done=n&&l.every(d=>d.done);
-  setH(b,'<b class="pn">'+(n?n+"건 고름":"서류를 눌러 고르세요")+'</b><button type="button" class="link" data-act="pkall">'+(every?"모두 풀기":"보이는 것 모두")+'</button><span class="pg">'+
+  const l=pickNow().map(docOf),n=l.length,hid=ui.pick.size-n,all=pickShown(),every=all.length>0&&all.every(i=>ui.pick.has(i)),off=n?"":" disabled",pin=l.some(d=>!d.pin),done=n&&l.every(d=>d.done);
+  setH(b,'<b class="pn">'+(n?n+"건 고름":"서류를 눌러 고르세요")+(hid?"<small>지금 안 보이는 "+hid+"건은 빼고 해요</small>":"")+'</b><button type="button" class="link" data-act="pkall">'+(every?"모두 풀기":"보이는 것 모두")+'</button><span class="pg">'+
     (done?'<button type="button" class="ghost" data-act="pkundone">다시 진행 중으로</button>':'<button type="button" class="btn" data-act="pkdone"'+off+">완료</button>")+
     '<button type="button" class="ghost" data-act="pkpin" data-k="'+(pin?1:0)+'"'+off+">"+(pin?"고정":"고정 풀기")+"</button>"+
     (n&&l.some(d=>d.pin)&&pin?'<button type="button" class="ghost" data-act="pkpin" data-k="0">고정 풀기</button>':"")+
@@ -1644,18 +1734,21 @@ function renderPick(){
     '<button type="button" class="x" data-act="pkend" aria-label="고르기 끝내기">'+XICON+"</button>");
   b.hidden=false;
 }
-/* fn(d)가 돌려준 칸만 바꾸고, 되돌리기를 위해 예전 값을 적어 둔다 */
+/* fn(d)가 돌려준 칸만 바꾸고, 되돌리기를 위해 예전 값과 바꾼 값을 적어 둔다. 조건을 바꿔서 지금 목록에 안 보이는 서류는 빼고 한다 */
+function pickNow(){if(!ui.pick)return [];const on=new Set(ui.ord.open.concat(ui.arch||ui.lq.trim()?ui.ord.done:[]));return [...ui.pick].filter(i=>on.has(i)&&docOf(i))}
 function bulk(fn,say,kind,w,none){
-  const was=[];[...ui.pick].forEach(i=>{const d=docOf(i),p=d&&fn(d);if(!p)return;const o={};Object.keys(p).forEach(k=>{o[k]=d[k]===undefined?(k==="pin"||k==="done"?false:""):d[k]});was.push([d.id,o]);Object.assign(d,p);
+  const was=[];pickNow().forEach(i=>{const d=docOf(i),p=d&&fn(d);if(!p)return;const o={};Object.keys(p).forEach(k=>{o[k]=d[k]===undefined?(k==="pin"||k==="done"?false:""):d[k]});was.push([d.id,o,p]);Object.assign(d,p);
     if("pin" in p)save("docs",d.id,p);else patch("docs",d.id,p);if(kind)logDoc(kind,d,w?{w:w(d,o)}:null)});
   if(!was.length){toast(none||"바꿀 서류가 없어요.");return 0}
   renderAll();renderPick();
-  toast(say(was.length),()=>{was.forEach(([id,o])=>{const n=docOf(id);if(n)Object.assign(n,o);if("pin" in o)save("docs",id,o);else patch("docs",id,o)});renderAll();renderPick()});
+  toast(say(was.length,was),()=>{let n=0,kept=0;was.forEach(([id,o,p])=>{const d=docOf(id),u=d?backTo(d,o,p):o;if(!Object.keys(u).length){kept++;return}n++;if(d)Object.assign(d,u);if("pin" in u)save("docs",id,u);else patch("docs",id,u);
+      if(d&&kind==="done")logDoc("undone",d);else if(d&&kind==="undone")logDoc("done",d)});
+    renderAll();renderPick();toast((n?n+"건을 되돌렸어요.":"")+(kept?(n?" ":"")+kept+"건은 "+KEPT+".":""))});
   return was.length;
 }
 let bulkOk=false;
 function bulkDone(){
-  const l=[...ui.pick].map(docOf).filter(d=>d&&!d.done);if(!l.length){toast("고른 서류가 모두 이미 완료됐어요.");return}
+  const l=pickNow().map(docOf).filter(d=>!d.done);if(!l.length){toast(pickNow().length?"고른 서류가 모두 이미 완료됐어요.":"지금 목록에 보이는 고른 서류가 없어요.");return}
   const left=l.map(d=>{const x=leftOf(d);return x.ck.length||x.it.length?[d,x]:null}).filter(Boolean);
   if(left.length&&!bulkOk){
     $("ask").innerHTML='<h3 id="askT">'+(left.length===l.length?"":l.length+"건 가운데 ")+left.length+"건은 아직 덜 끝났어요</h3><ul>"+left.slice(0,6).map(([d,x])=>"<li><b>"+esc(splitTitle(d.title)[1]||"제목 없는 서류")+"</b><span>"+[x.ck.length?"확인 안 한 서류 "+x.ck.length+"건":"",x.it.length?"수정 안 된 검토 사항 "+x.it.length+"건":""].filter(Boolean).join(", ")+"</span></li>").join("")+(left.length>6?"<li><span>외 "+(left.length-6)+"건</span></li>":"")+'</ul><div class="ask-b"><button type="button" class="ghost" data-act="pkdoneok">그래도 모두 완료</button><button type="button" class="btn" data-act="askno" autofocus>다시 보기</button></div>';
@@ -1705,7 +1798,7 @@ window.addEventListener("blur",()=>dgEnd(false));
 function evMove(id,k){
   const e=S.events.find(v=>v.id===id);if(!e||e.date===k||!/^\d{4}-\d{2}-\d{2}$/.test(k))return;const was=e.date,big=ui.big,m=ui.month;
   const put=v=>{const n=S.events.find(x=>x.id===id);if(!n)return;n.date=v;patch("events",id,{date:v});if(!big)ui.sel=v;renderCal();renderDay()};
-  put(k);ui.month=m;logEv("evedit",e);renderCal();renderDay();toast("'"+(e.title.length>16?e.title.slice(0,15)+"…":e.title)+"' 일정을 "+longDate(k)+"로 옮겼어요.",()=>put(was));
+  put(k);ui.month=m;logEv("evedit",e);renderCal();renderDay();toast("'"+(e.title.length>16?e.title.slice(0,15)+"…":e.title)+"' 일정을 "+longDate(k)+"로 옮겼어요.",()=>{const n=S.events.find(x=>x.id===id);if(n&&n.date===k)put(was);else if(n)toast(KEPT+".")});
 }
 function pkBtn(d,on){return '<button type="button" class="pk'+(on?" on":"")+'" data-act="pk" data-id="'+d.id+'" aria-pressed="'+!!on+'" aria-label="'+esc(d.title||"제목 없는 서류")+' 고르기">'+CHECK+"</button>"}
 
@@ -1721,9 +1814,10 @@ const dayMore=new Set();
 function todoGroups(){
   const me=CFN.includes(ui.name)?ui.name:"",act=S.docs.filter(d=>!d.done),use=new Set(),take=(f,s)=>{const l=act.filter(d=>!use.has(d.id)&&f(d)).sort(s);l.forEach(d=>use.add(d.id));return l},old=(x,y)=>(x.date||"9").localeCompare(y.date||"9")||(x.ts||0)-(y.ts||0);
   return [
-    {k:"fixed",n:"다시 볼 서류",s:"부서에서 다 고쳤어요",l:take(fixed,old)},
+    {k:"fixed",n:"다시 볼 서류",s:"수정 표시가 모두 끝났어요. 원본에서 고쳐졌는지 다시 확인해 주세요",l:take(fixed,old)},
+    {k:"chg",n:"확인한 뒤 바뀐 서류",s:"내가 확인자에 이름을 넣은 뒤 다른 사람이 내용을 바꿨어요",l:me?take(d=>cfOld(d,me),(x,y)=>y.vat-x.vat):[]},
     {k:"cal",n:"오늘 달력에 넣은 서류",s:"",l:take(d=>d.cal&&calDate(d)===TODAY,old)},
-    {k:"mine",n:"내가 확인할 서류",s:"확인자에 "+me+ro2(me||"나")+" 안 넣은 검토중 서류",l:me?take(d=>d.status==="review"&&!cfOf(d).includes(me)&&!(d.date&&d.date>TODAY),old):[]},
+    {k:"mine",n:"내가 확인할 서류",s:"모든 종류의 검토중 서류 가운데 확인자에 "+me+ro2(me||"나")+" 안 넣은 것",l:me?take(d=>d.status==="review"&&!cfOf(d).includes(me)&&!(d.date&&d.date>TODAY),old):[]},
     {k:"wait",n:"반송하고 기다리는 서류",s:"오래 기다린 순서예요",l:take(d=>d.status==="return"&&!fixed(d),(x,y)=>(rtDays(y)||{n:0}).n-(rtDays(x)||{n:0}).n)},
     {k:"idle",n:"오래 그대로인 서류",s:"일주일 넘게 아무도 손대지 않았어요",l:take(d=>!!idleDays(d),(x,y)=>idleDays(y).n-idleDays(x).n)}
   ];
@@ -1737,11 +1831,11 @@ function todoHtml(){
   const tm=ymd(new Date(parse(TODAY).getTime()+36*36e5)),evs=k=>S.events.filter(e=>e.date===k&&!e.done).sort(evCmp),a=evs(TODAY),b=evs(tm);
   const ev=e=>'<li class="ev"><button type="button" class="chk" data-act="evdone" data-id="'+e.id+'" aria-label="'+esc(e.title)+' 완료로 표시">'+CHECK+'</button><button type="button" class="txt" data-act="goto" data-d="'+esc(e.date)+'">'+evTxt(e)+"</button>"+(e.by?whoChip(e.by):"")+"</li>";
   const sec=(k,n,s,l,row)=>{if(!l.length)return "";const all=dayMore.has(k),m=all?l:l.slice(0,5);return '<section class="sr td"><h5>'+n+" <b>"+l.length+"</b>"+(s?"<small>"+s+"</small>":"")+"</h5><ul>"+m.map(row).join("")+"</ul>"+(l.length>5?'<button type="button" class="link" data-act="daymore" data-k="'+k+'">'+(all?"접기":l.length-5+"건 더 보기")+"</button>":"")+"</section>"};
-  const doc=d=>{const r=rtDays(d)||idleDays(d),s=splitTitle(d.title);return '<li><button type="button" class="ev-doc" data-act="open" data-id="'+d.id+'"><span class="sq '+d.type+'"></span><span class="t">'+esc(s[1]||"제목 없는 서류")+"<small>"+esc([s[0],d.dept,d.date?shortDate(d.date)+" 처리":""].filter(Boolean).join(" · "))+"</small></span>"+(r?'<small class="rd2">'+r.t+"</small>":"")+"</button></li>"};
+  const doc=d=>{const r=rtDays(d)||idleDays(d),s=splitTitle(d.title);return '<li><button type="button" class="ev-doc" data-act="open" data-id="'+d.id+'"><span class="sq '+d.type+'"></span><span class="t">'+esc(s[1]||"제목 없는 서류")+"<small>"+esc([s[0],d.dept,d.date?shortDate(d.date)+" 처리":"",fixed(d)?"수정 표시 "+d.items.filter(i=>i.ok).length+"/"+d.items.length:""].filter(Boolean).join(" · "))+"</small></span>"+(r?'<small class="rd2">'+r.t+"</small>":"")+"</button></li>"};
   const g=todoGroups(),h=sec("ev","오늘 일정","",a,e=>ev(e))+g.slice(0,2).map(x=>sec(x.k,x.n,x.s,x.l,doc)).join("")+g.slice(2).map(x=>sec(x.k,x.n,x.s,x.l,doc)).join("")+sec("tm","내일 일정","",b,e=>ev(e));
   return h||'<p class="empty">오늘 챙길 일이 없어요. 다 봤어요.</p>';
 }
-/* 한 일: 그날의 알림 기록을 읽어 글로 묶는다. 같은 서류는 가장 큰 일(완료 > 반송 > 등록 > 검토) 하나로만 적는다 */
+/* 한 일: 그날의 알림 기록을 읽어 글로 묶는다. 같은 서류는 가장 큰 일(완료 > 반송 > 등록 > 검토) 하나로만 적고, 바로 되돌린 일은 세지 않는다 */
 function didLoad(){
   const day=ui.didDay,a=parse(day).getTime(),v=ui.did={day:day,l:null,bad:false};
   getDocs(query(collection(db,"rooms",ui.room,"log"),where("ts",">=",a),where("ts","<",a+864e5))).then(s=>{if(ui.did!==v)return;v.l=s.docs.map(x=>x.data()).sort((x,y)=>x.ts-y.ts);ui.didTx=null;if(ui.day)renderPanel(true)}).catch(e=>{console.warn(e);if(ui.did===v){v.bad=true;if(ui.day)renderPanel(true)}});
@@ -1749,12 +1843,16 @@ function didLoad(){
 function didText(){
   const team=ui.didWho==="team"||!ui.name,l=ui.did.l.filter(x=>team||x.by===ui.name),m=new Map(),evs={ev:[],evdone:[]};
   l.forEach(x=>{if(x.kind==="ev"||x.kind==="evdone"){evs[x.kind].push(x);return}if(!x.ref||x.kind==="talk"||x.kind.slice(0,2)==="ev")return;
-    const o=m.get(x.ref)||{k:{},by:new Set(),t:"",ty:x.type};o.t=x.title||o.t;if(x.by)o.by.add(x.by);
-    if(x.kind==="undone")delete o.k.done;else if(x.kind==="status"){if(x.st==="return")o.k.ret=1;else delete o.k.ret}else o.k[x.kind]=1;m.set(x.ref,o)});
-  const g={done:[],ret:[],"new":[],look:[]};m.forEach((o,id)=>{if(o.k.del)return;const d=docOf(id),t=(d&&d.title||o.t||"제목 없는 서류")+(team&&o.by.size?" ("+[...o.by].join(", ")+")":"");(o.k.done?g.done:o.k.ret?g.ret:o.k["new"]?g["new"]:g.look).push(t)});
+    const o=m.get(x.ref)||{k:{},r:[],by:new Set(),t:"",ty:x.type};o.t=x.title||o.t;if(x.by)o.by.add(x.by);
+    if(x.kind==="undone")delete o.k.done;
+    else if(x.kind==="status"){if(x.st==="return")o.r.push(x.ts);else if(o.r.length&&x.ts-o.r[o.r.length-1]<120000)o.r.pop();else o.k.edit=1}      /* 2분 안에 되돌린 반송은 잘못 누른 것으로 본다 */
+    else o.k[x.kind]=1;m.set(x.ref,o)});
+  const g={done:[],ret:[],"new":[],look:[]};m.forEach((o,id)=>{const d=docOf(id);if(o.k.del&&!d||!o.r.length&&!["done","new","edit","item","note"].some(k=>o.k[k]))return;
+    const t=(d&&d.title||o.t||"제목 없는 서류")+(o.r.length>1?" ("+o.r.length+"회 반송)":"")+(team&&o.by.size?" ("+[...o.by].join(", ")+")":"");(o.k.done?g.done:o.r.length?g.ret:o.k["new"]?g["new"]:g.look).push(t)});
   const sec=(n,x)=>x.length?"\n■ "+n+" "+x.length+"건\n"+x.map(t=>" - "+t).join("\n")+"\n":"",et=x=>x.title+(x.date?" ("+shortDate(x.date)+")":"")+(team&&x.by?" ("+x.by+")":"");
   const b=sec("완료",g.done)+sec("반송",g.ret)+sec("새로 등록",g["new"])+sec("검토",g.look)+sec("끝낸 일정",evs.evdone.map(et))+sec("새 일정",evs.ev.map(et));
-  return b?longDate(ui.didDay)+" 업무 정리"+(team?" (팀)":ui.name?" ("+ui.name+")":"")+"\n"+b:"";
+  const all=g.done.length+g.ret.length+g["new"].length+g.look.length;
+  return b?longDate(ui.didDay)+" 업무 정리"+(team?" (팀)":ui.name?" ("+ui.name+")":"")+"\n"+(all?"처리한 서류 "+all+"건\n":"")+b:"";
 }
 function didHtml(){
   if(!ui.didDay)ui.didDay=TODAY;if(!ui.did||ui.did.day!==ui.didDay)didLoad();
@@ -1796,7 +1894,7 @@ function monData(){
   const g={};S.docs.filter(d=>ui.stType==="all"||d.type===ui.stType).forEach(d=>{const k=(d.date||(d.ts?ymd(new Date(d.ts)):"")).slice(0,7);if(k)(g[k]=g[k]||[]).push(d)});
   return Object.keys(g).sort().reverse().map(k=>({k:k,l:g[k],ret:g[k].filter(wasRet).length,done:g[k].filter(d=>d.done).length}));
 }
-const wasRet=d=>d.status==="return"||d.rat>0;
+const wasRet=d=>d.status==="return"||d.rat>0||rhOf(d).length>0;
 function monHtml(){
   const m=monData();if(!raw.done)return '<p class="empty">완료 보관까지 불러오는 중…</p>';if(!m.length)return '<p class="empty">이 종류의 서류가 아직 없어요.</p>';
   if(!m.some(x=>x.k===ui.stMon))ui.stMon=(m.find(x=>x.k<=TODAY.slice(0,7))||m[0]).k;
@@ -1805,7 +1903,7 @@ function monHtml(){
     return '<section class="sr"><h5>'+name+'</h5><table class="mt"><thead><tr><th></th><th></th><th>건수</th><th>반송</th></tr></thead><tbody>'+l.map(n=>"<tr><th>"+esc(n)+'</th><td class="mb2"><span class="sb"><i style="width:'+Math.max(3,Math.round(g[n].n/mx*100))+'%"></i></span></td><td>'+g[n].n+"</td><td>"+(g[n].r?g[n].r+"<small>"+pc(g[n].r,g[n].n)+"</small>":"—")+"</td></tr>").join("")+"</tbody></table></section>"};
   return '<table class="mt mm0"><thead><tr><th>달</th><th></th><th>들어온 서류</th><th>반송</th><th>완료</th></tr></thead><tbody>'+m.slice(0,18).map(x=>'<tr data-act="stmon" data-k="'+x.k+'"'+(x.k===ui.stMon?' class="on"':"")+'><th><button type="button" data-act="stmon" data-k="'+x.k+'" aria-pressed="'+(x.k===ui.stMon)+'">'+x.k.slice(0,4)+"년 "+ +x.k.slice(5)+'월</button></th><td class="mb2"><span class="sb"><i style="width:'+Math.max(3,Math.round(x.l.length/max*100))+'%"></i></span></td><td>'+x.l.length+"</td><td>"+x.ret+"<small>"+pc(x.ret,x.l.length)+"</small></td><td>"+x.done+"<small>"+pc(x.done,x.l.length)+"</small></td></tr>").join("")+"</tbody></table>"+
     '<h4 class="mh">'+cur.k.slice(0,4)+"년 "+ +cur.k.slice(5)+"월</h4>"+by("부서별",d=>deptList(d.dept).length?deptList(d.dept):["부서 없음"])+(ui.stType==="all"?by("서류 종류별",d=>[typeName(d.type)]):"")+(ui.stType==="all"||ui.stType==="exp"?by("비목별",d=>d.ckCat?[d.ckCat]:[]):"")+
-    '<p class="hint">처리일이 든 달로 세었어요. 반송은 지금 반송 상태이거나, 반송했다가 완료한 서류예요. 부서가 둘인 서류는 양쪽에 모두 세요.</p>';
+    '<p class="hint">처리일이 든 달로 세었어요. 비율은 그 줄의 서류 수로 나눈 값이에요. 반송은 한 번이라도 반송한 서류이고, 여러 번 반송해도 1건으로 세요. 반송했다가 완료한 서류는 반송과 완료에 모두 들어가요. 부서가 둘인 서류는 양쪽에 모두 세요. 12월 27일 전에 반송했다가 검토중으로 되돌린 서류는 기록이 없어 빠져 있어요.</p>';
 }
 
 /* ---------- 반복 일정: 정한 날까지 일정을 하나씩 만들어 둔다. rg가 같으면 한 묶음 ---------- */
@@ -1900,7 +1998,7 @@ function quickAdd(p){
   const d={id:uid(),type:p.type,title:p.title,status:"review",dept:p.dept,program:"",date:p.date||TODAY,due:"",dueT:"",reason:"",done:false,cal:false,memo:"",items:[],notes:[],by:ui.name,ts:clock()};
   S.docs.push(d);create("docs",d);if(p.type==="exp"&&p.cat)ckSetCat(d,p.cat);logDoc("new",d);ui.seek=d.id;ui.tab=p.type;lsSet(KEY+"-tab",ui.tab);ui.lq=ui.fSt=ui.fDept="";ui.fMe=false;renderAll();return {doc:d};
 }
-function quickUndo(r){if(r.ev){S.events=S.events.filter(e=>e.id!==r.ev.id);toss("events",r.ev);renderCal();renderDay()}else{const d=docOf(r.doc.id);if(d){S.docs=S.docs.filter(x=>x!==d);toss("docs",d);renderAll()}}}
+function quickUndo(r){if(r.ev){S.events=S.events.filter(e=>e.id!==r.ev.id);toss("events",r.ev);renderCal();renderDay()}else{const d=docOf(r.doc.id);if(d){S.docs=S.docs.filter(x=>x!==d);toss("docs",d);logDoc("del",d);renderAll()}}}
 
 /* ---------- 명령창 (Ctrl+K): 서류 찾기 · 한 줄 등록 · 기능 실행 ---------- */
 const cm={mode:"find",q:"",i:0,l:[],did:[]};
@@ -2010,13 +2108,20 @@ const ACT2={
   remind:()=>{setRemind();if(ui.menu)renderPanel()},
   cmd:b=>{if(ui.menu)closePanel();cmdOpen(b.dataset.k==="add"?"add":"find")},cmdx:()=>cmdClose(),cmdrun:b=>{const x=cm.l[+b.dataset.n];if(x)x.fn()},
   cmddo:b=>{const r=cm.did[+b.dataset.n];if(!r)return;if(b.dataset.k==="open")cmdGo(()=>openDoc(r.doc.id,false));else{quickUndo(r);cm.did=cm.did.filter(x=>x!==r);cmdRender();$("cmdQ").focus()}},
-  keys:()=>openPanel("keys")
+  keys:()=>openPanel("keys"),
+  fixall:(b,id)=>{$("ask").close();cardMove(id,"fixed",true)},fixopen:(b,id)=>{$("ask").close();openDoc(id,false)},
+  rh:()=>{ui.rh=!ui.rh;renderSheet();const x=$("sheet").querySelector('[data-act="rh"]');if(x)x.focus({preventScroll:true})},
+  cfre:()=>{const d=docOf(ui.open),k=ui.name;if(!d||!CFN.includes(k))return;const v={on:true,at:clock(),by:k},q={};d.cf=Object.assign({},d.cf,{[k]:v});Object.keys(v).forEach(f=>{q["cf."+k+"."+f]=v[f]});patch("docs",d.id,q);logDoc("edit",d,{w:["cf"+k,"확인자 "+k+" 다시 확인"]});renderAll();const x=$("sheet").querySelector('[data-act="cf"][data-k="'+k+'"]');if(x)x.focus()},
+  lostcopy:()=>{const n=$("lostTx");if(!n)return;const no=()=>{n.focus();n.select();toast("복사하지 못했어요. 글을 직접 복사해 주세요.")};try{navigator.clipboard.writeText(n.value).then(()=>toast("적던 내용을 복사했어요."),no)}catch(e){no()}},
+  lostback:(b,id)=>{$("ask").close();lostBack(id)},
+  bkfile:b=>{b.disabled=true;bkFile().catch(e=>{console.error(e);toast("파일을 만들지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.")}).then(()=>{b.disabled=false})},
+  bkload:()=>{const n=$("bkIn");n.value="";n.click()},bkrestore:()=>{$("ask").close();bkRestore()}
 };
 $("cmd").addEventListener("click",e=>{if(e.target===$("cmd")&&downOn===e.target)cmdClose()});
 document.addEventListener("change",e=>{
-  const t=e.target;if(t.name==="rp"){repPaint(t.form,true);return}if(t.name==="ru"){repPaint(t.form);return}
+  const t=e.target;if(t.id==="bkIn"){if(t.files&&t.files[0])bkRead(t.files[0]).catch(x=>{console.error(x);toast("파일을 읽지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.")});return}if(t.name==="rp"){repPaint(t.form,true);return}if(t.name==="ru"){repPaint(t.form);return}
   if(t.id==="pkDept"&&t.value){const v=t.value;t.value="";bulk(d=>d.dept===v?null:{dept:v},n=>n+"건의 부서를 "+v+ro(v)+" 바꿨어요.","edit",(d,o)=>["dept","부서 "+(o.dept||"없음")+" → "+v],"고른 서류가 모두 이미 "+v+"예요.");return}
-  if(t.id==="pkDate"&&/^20\d\d-\d{2}-\d{2}$/.test(t.value)){const v=t.value;t.value="";bulk(d=>d.date===v?null:{date:v},n=>n+"건의 처리일을 "+shortDate(v)+"로 바꿨어요.","edit",(d,o)=>["date","처리일 "+(o.date?shortDate(o.date):"없음")+" → "+shortDate(v)],"고른 서류가 모두 이미 그 날짜예요.")}
+  if(t.id==="pkDate"&&/^20\d\d-\d{2}-\d{2}$/.test(t.value)){const v=t.value;t.value="";bulk(d=>d.date===v?null:{date:v},(n,l)=>{const c=l.filter(x=>{const d=docOf(x[0]);return d&&d.cal&&!d.due}).length;return n+"건의 처리일을 "+mdText(v)+"로 바꿨어요."+(c?" 달력에 넣은 "+c+"건도 그날로 옮겨졌어요.":"")},"edit",(d,o)=>["date","처리일 "+(o.date?shortDate(o.date):"없음")+" → "+shortDate(v)],"고른 서류가 모두 이미 그 날짜예요.")}
 });
 
 /* ---------- 달력 아래 목록: 하루 보기 · 한 주 보기 (기기마다 기억) ---------- */
@@ -2127,8 +2232,10 @@ document.addEventListener("click",e=>{
     case "offk":setOffk();break;
     case "leave":
       if(!ui.leaveAsk){ui.leaveAsk=true;b.textContent="한 번 더 누르면 나가요. 다시 들어올 때 팀 암호가 필요해요";break}
-      if(OFFK&&unsent()){toast("아직 올라가지 않은 내용이 있어요. 인터넷이 연결된 뒤에 나가 주세요.");break}
-      lsSet(TEAM,null);if(OFFK){lsSet(KEY+"-offline",null);lsSet(KEY+"-wipe","1");restart("")}else showGate();break;
+      /* 저장이 다 닿은 뒤에 나간다. 3초 안에 안 닿으면(인터넷 끊김) 나가지 않고 알려 준다 */
+      if(ui.leaving)break;flushAll();{ui.leaving=true;b.textContent="저장을 마치는 중…";const t0=Date.now(),go=()=>{if(unsent()&&Date.now()-t0<3000){setTimeout(go,100);return}ui.leaving=ui.leaveAsk=false;
+        if(unsent()){if(panelOn())renderPanel();toast("아직 올라가지 않은 내용이 있어서 나가지 않았어요. 인터넷이 연결된 뒤에 다시 눌러 주세요.");return}
+        lsSet(TEAM,null);if(OFFK){lsSet(KEY+"-offline",null);lsSet(KEY+"-wipe","1");restart("")}else showGate()};go()}break;
     case "skipname":ui.nameSkip=true;lsSet(KEY+"-name-skip","1");renderName();break;
     case "prev":case "next":
       if(weekMode()){x=parse(ui.sel);x.setDate(x.getDate()+(act==="next"?7:-7));ui.sel=ymd(x);ui.month=ui.sel.slice(0,7);ui.doneEv=false;renderCal();renderDay();break}
@@ -2145,9 +2252,12 @@ document.addEventListener("click",e=>{
       if(ui.pick)renderPick();tabIntoView();break;
     case "ckchg":ui.ckChg=!ui.ckChg;renderSheet();x=$("sheet").querySelector('[data-act="ckchg"]');if(x)x.focus();break;
     case "ckcat":d=docOf(ui.open);if(!d||!CKT[b.dataset.k])break;ui.ckChg=false;if(d.ckCat===b.dataset.k){renderSheet();break}
-      {const was={ck:d.ck,ckCat:d.ckCat,items:d.items},did=d.id;ckSetCat(d,b.dataset.k);logDoc("edit",d,{w:["cat","비목",was.ckCat||"없음",b.dataset.k]});renderAll();
+      {const was={ck:d.ck,ckCat:d.ckCat,cko:d.cko,items:d.items},did=d.id,gone=ckSetCat(d,b.dataset.k),now={ck:d.ck,ckCat:d.ckCat};logDoc("edit",d,{w:["cat","비목",was.ckCat||"없음",b.dataset.k]});renderAll();
       if(!was.ckCat&&FINE){x=$("sheet").querySelector(".ckd");if(x)x.focus()}
-      if(was.ckCat)toast("비목을 "+b.dataset.k+ro(b.dataset.k)+" 바꿨어요.",()=>{const n=docOf(did);if(n){n.ck=was.ck;n.ckCat=was.ckCat;patch("docs",did,Object.assign({ck:was.ck,ckCat:was.ckCat},putArr(n,"items",n.items.map(i=>{const o=was.items.find(v=>v.id===i.id);return o?Object.assign({},i,{ck:o.ck||null}):i}))));renderAll()}})}break;
+      if(was.ckCat)toast("비목을 "+b.dataset.k+ro(b.dataset.k)+" 바꿨어요."+(gone.length?" 새 비목에 없어서 빠진 서류 "+gone.length+"건의 표시와 메모는 보관해 뒀어요. 비목을 되돌리면 다시 나와요.":""),()=>{const n=docOf(did);if(!n)return;
+        if(n.ckCat!==now.ckCat){toast(KEPT+".");return}
+        if(!alike(n.ck,now.ck)){ckSetCat(n,was.ckCat);renderAll();toast("비목을 되돌렸어요. 그사이 다른 사람이 바꾼 표시는 살려 뒀어요.");return}
+        n.ck=was.ck;n.ckCat=was.ckCat;n.cko=was.cko||[];patch("docs",did,Object.assign({ck:was.ck,ckCat:was.ckCat,cko:n.cko},putArr(n,"items",n.items.map(i=>{const o=was.items.find(v=>v.id===i.id);if(!o)return i;const z=Object.assign({},i,{ck:o.ck||null});if(o.cn)z.cn=o.cn;else delete z.cn;return z}))));renderAll()})}break;
     case "cks":d=docOf(ui.open);x=d&&(d.ck||{})[id];if(x){const s=(x.x?"no":x.s)===b.dataset.k?"":b.dataset.k;const was=x.x?"no":x.s||"",q=ckPut(d,id,Object.assign({s:s},x.x?{x:false}:{}));const me=s&&!was&&ckRows(d).every(r=>r.s)?autoCf(d,q):"";patch("docs",d.id,Object.assign(q,ckLink(d,id,was)));logDoc(s==="re"?"item":"edit",d,{w:["s"+id,x.n+" "+({ok:"확인",re:"재검토",no:"해당 없음"}[s]||"표시 지움")]});renderAll();if(me)cfToast("제출 서류를 다 봐서",d.id);
       x=$("sheet").querySelector(s==="re"&&!ckMs(d.ck[id]).length?'[data-ck="'+id+'"]':'[data-act="cks"][data-id="'+id+'"][data-k="'+b.dataset.k+'"]');if(x)x.focus()}break;
     case "ckm":d=docOf(ui.open);if(!d||!(d.ck||{})[id])break;      /* 누를 때마다 새 메모 칸. 적던 칸이 있으면 먼저 등록하고, 빈 칸이 이미 있으면 그 칸으로 간다 */
@@ -2167,7 +2277,7 @@ document.addEventListener("click",e=>{
       toast("서류 "+ids.length+"개를 확인으로 표시했어요."+(me?" 확인자에 "+me+"도 넣었어요.":""),()=>{const n=docOf(did);if(!n)return;const u={};if(me)autoCf(n,u,false);ids.forEach(i=>{if((n.ck[i]||{}).s==="ok")Object.assign(u,ckPut(n,i,{s:""}))});if(Object.keys(u).length)patch("docs",did,u);renderAll()})}break;
     case "ckmok":ckMemoOk(id,b.dataset.k);break;
     case "reload":reloadNew(b);break;
-    case "wdl":toast("위젯 설치 파일을 받는 중이에요. 다 받으면 실행해 주세요.");break;
+    case "wdl":toast("위젯 설치 파일을 받는 중이에요. 실행할 때 보호 경고가 뜨면 멈추고 담당자에게 확인해 주세요.");break;
     case "ckadd":x=$("ckNew");if(x){x.scrollIntoView({block:"center"});x.focus()}break;
     case "cksend":d=docOf(ui.open);if(d){const l=ckUnsent(d),q={};if(!l.length)break;l.forEach(r=>Object.assign(q,ckLink(d,r.id,"")));patch("docs",d.id,q);logDoc("item",d);renderAll();toast("검토 사항에 "+l.length+"건을 넣었어요.")}break;
     case "deptrec":setDept(b.dataset.k);$("fDept").focus();hideDepts();break;
@@ -2199,14 +2309,14 @@ document.addEventListener("click",e=>{
     case "done":d=docOf(id);if(d){if(doneOk!==id&&askDone(d))break;doneOk="";if(ui.open===id){commitDrafts(d);if(ui.isNew){ui.isNew=false;logDoc("new",d)}}const n=ui.open===id?navAt():null,nx=n&&n.i>=0?n.l.slice(n.i+1).concat(n.l.slice(0,n.i).reverse()).find(k=>!docOf(k).done):"";
       d.done=true;patch("docs",id,{done:true});logDoc("done",d);ui.open=null;renderAll();
       if(nx){ui.nav=ui.nav.filter(k=>k!==id)}
-      toast("완료 보관으로 옮겼어요.",()=>{patch("docs",id,{done:false})},"",nx?{lab:"다음 서류 열기",fn:()=>{if(docOf(nx))openDoc(nx,false,true)}}:null)}break;
+      toast("완료 보관으로 옮겼어요.",()=>{const n=docOf(id);patch("docs",id,{done:false});if(n)logDoc("undone",n)},"",nx?{lab:"다음 서류 열기",fn:()=>{if(docOf(nx))openDoc(nx,false,true)}}:null)}break;
     case "pin":{const c=b.dataset.c||"docs",o=c==="docs"?docOf(id):S[c].find(v=>v.id===id);if(o){o.pin=!o.pin;save(c,id,{pin:o.pin});
       if(c==="events")renderDay();else if(c==="memos")renderMemos(true);else renderList();x=document.querySelector('.pin[data-c="'+c+'"][data-id="'+id+'"]');if(x)x.focus()}}break;
     case "memotick":x=S.memos.find(m=>m.id===id);if(x){x.done=!x.done;save("memos",id,{done:x.done});renderMemos(true);x=$("rows").querySelector('[data-act="memotick"][data-id="'+id+'"]');if(x)x.focus()}break;
     case "undone":d=docOf(id);if(d){d.done=false;patch("docs",id,{done:false});logDoc("undone",d);renderAll()}break;
     case "cf":d=docOf(ui.open);if(d&&CFN.includes(b.dataset.k)){const k=b.dataset.k,v={on:!cfOf(d).includes(k),at:clock(),by:ui.name},q={};d.cf=Object.assign({},d.cf,{[k]:v});Object.keys(v).forEach(f=>{q["cf."+k+"."+f]=v[f]});
       patch("docs",d.id,q);logDoc("edit",d,{w:["cf"+k,"확인자 "+k+(v.on?" 표시":" 풀기")]});renderAll();x=$("sheet").querySelector('[data-act="cf"][data-k="'+k+'"]');if(x)x.focus()}break;
-    case "status":d=docOf(ui.open);if(d&&d.status!==b.dataset.k){d.status=b.dataset.k;d.rat=d.status==="return"?clock():0;const q={status:d.status,rat:d.rat},me=d.status==="return"?autoCf(d,q):"";patch("docs",d.id,q);logDoc("status",d,{st:d.status});renderAll();if(d.status==="return"&&!makeSend(d,"반송으로 바꾸고 부서에 보낼 글을 복사했어요."+(me?" 확인자에 "+me+"도 넣었어요.":""))&&me)cfToast("반송으로 바꾸고",d.id)}break;
+    case "status":d=docOf(ui.open);if(d&&d.status!==b.dataset.k){d.status=b.dataset.k;d.rat=d.status==="return"?clock():0;const q={status:d.status,rat:d.rat};if(d.status==="return")rhNew(d,q);const me=d.status==="return"?autoCf(d,q):"";patch("docs",d.id,q);logDoc("status",d,{st:d.status});renderAll();if(d.status==="return"&&!makeSend(d,"반송으로 바꾸고 부서에 보낼 글을 복사했어요."+(me?" 확인자에 "+me+"도 넣었어요.":""))&&me)cfToast("반송으로 바꾸고",d.id)}break;
     case "dwsend":d=docOf(ui.open);if(d){x=dwSend(d);renderAll();if(x)toast("안 맞는 곳 "+x+"건을 검토 사항에 넣었어요.")}break;
     case "dupgo":d=docOf(ui.open);if(d&&ui.isNew&&!d.items.length&&!d.notes.length&&!d.ckCat){S.docs=S.docs.filter(v=>v!==d);remove("docs",d.id);ui.isNew=false;ui.open=null}else closeDoc(true);openDoc(id,false);break;
     case "sendmk":d=docOf(ui.open);if(d){commitDrafts(d);renderAll();if(!makeSend(d,"부서에 보낼 글을 복사했어요. 붙여넣기만 하면 돼요."))toast("보낼 검토 사항이 없어요.")}break;
@@ -2231,7 +2341,7 @@ document.addEventListener("click",e=>{
     case "theme":LOOK.cur.th=b.dataset.k;setLook();x=$("thOpts").querySelector('[data-k="'+b.dataset.k+'"]');if(x)x.focus();break;
     case "font":LOOK.cur.font=b.dataset.k;setLook();break;
     case "tgo":x=goFn;offToast();if(x)x();break;
-    case "undo":if(undoFn){undoFn();undoFn=null}$("toast").hidden=true;break;
+    case "undo":x=undoFn;offToast();if(x)x();break;
     default:if(ACT2[act])ACT2[act](b,id,e);
   }
   if(ui.day&&!$("pscrim").hidden)renderPanel(true);

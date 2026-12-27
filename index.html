@@ -731,7 +731,7 @@ mark{background:var(--s-again);color:var(--s-again-ink);border-radius:3px;paddin
 <div class="ctx" id="ctx" role="menu" aria-label="서류 메뉴" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script type="module" src="app.js?v=75"></script>
+<script type="module" src="app.js?v=76"></script>
 <script>
 /* 프로그램(app.js)이나 저장소 라이브러리를 못 불러오면 빈 화면만 남는다. 그때 무슨 일인지 알려 준다 */
 (function(){var s=document.querySelector('script[type="module"]'),b=document.getElementById("bootBar");
@@ -1044,6 +1044,22 @@ body.picking{padding-bottom:86px}body.picking .toast{bottom:88px}
 @media (min-width:1200px){[data-skin="diary"] .cols{--sp:20px}[data-skin="diary"] .cal{padding-left:16px}[data-skin="diary"] .cal-nav button{min-width:32px}[data-skin="diary"] .cal-nav .today-btn{padding:0 8px}[data-skin="diary"] .cal-nav .big-btn{width:34px;height:34px}}
 [data-skin="diary"] .paper-head h2 small{letter-spacing:0}
 @container docs (min-width:520px) and (max-width:610px){.docs .tabs{gap:2px;padding:0}.docs .tab{padding:0 5px;gap:3px;font-size:12.8px}}
+
+/* v76 */
+.cfs button em{font-style:normal;font-size:11px;font-weight:600;margin-left:5px;padding:1px 6px;border-radius:99px;background:rgba(255,255,255,.72);color:var(--s-return-ink,#a3341f)}
+.cfo{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;margin:0 0 10px;padding:8px 12px;border-radius:10px;background:var(--s-return-bg,var(--bg));font-size:13px;line-height:1.5;color:var(--ink)}
+.rh{margin:2px 0 8px}.rh>ol{list-style:none;margin:2px 0 0;padding:0 0 0 8px}.rh>ol>li{padding:8px 0;border-top:1px dashed var(--line)}.rh>ol>li:first-child{border-top:0}
+.rh p{margin:0;font-size:13px;color:var(--muted)}.rh p b{color:var(--ink);margin-right:4px}.rh em{font-style:normal;font-size:12px;color:var(--muted);margin-left:8px;white-space:nowrap}
+.rh ul{margin:4px 0 0;padding:0 0 0 18px;font-size:13.5px;line-height:1.55;overflow-wrap:anywhere}.rh li.ok{color:var(--muted)}
+.pn small{display:block;font-size:12px;font-weight:400;color:var(--muted)}
+#ask .ask-l{margin:0 0 16px;padding:0 0 0 20px;font-size:14px;line-height:1.55;overflow-wrap:anywhere}
+#ask .ask-l li{display:list-item;border:0;padding:2px 0;background:none;border-radius:0}
+#ask label{display:block;margin:12px 0 5px;font-size:13px;color:var(--muted)}#lostTx{width:100%;resize:vertical;font:inherit;font-size:14px;line-height:1.5;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);margin:0 0 14px}
+.bkb{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 8px}
+.bdc{align-self:stretch}
+.bdc h3 small{font-size:12px;font-weight:400;color:var(--muted);margin-left:2px}
+.tb-l .tt-b small.full,.cd-p.full{white-space:normal;overflow:visible;text-overflow:clip;display:block;-webkit-line-clamp:none;max-height:none}
+@media (max-width:619px){.ftl{flex-wrap:wrap;overflow-x:visible;margin:0;padding:0;gap:8px}.ftl>*{max-width:100%}.fst{max-width:100%}}
 </style>
 </body>
 </html>
