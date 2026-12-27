@@ -1175,9 +1175,10 @@ function renderDock(){
   let h="";const c=LOOK.cur;
   Object.keys(LOOK.P).forEach(k=>{const p=LOOK.P[k];
     h+='<button type="button" class="sw" data-act="pal" data-k="'+k+'" aria-pressed="'+(c.pal===k)+'"><i style="background:conic-gradient('+p.a+" 0 25%,"+p.p[0]+" 25% 50%,"+p.p[1]+" 50% 75%,"+p.p[2]+' 75% 100%)"></i>'+p.n+"</button>"});
-  $("palOpts").innerHTML=h;h="";
+  const K=LOOK.K,sk=K[c.skin]?c.skin:"";
+  $("palOpts").innerHTML=K[sk].own?'<span class="dock-nt">'+K[sk].n+' 모양은 색이 정해져 있어요. 색을 고르려면 다이어리나 서류철로 바꿔 주세요.</span>':h;h="";
   [["auto","기기 설정대로"],["light","항상 밝게"],["dark","항상 어둡게"]].forEach(k=>{h+='<button type="button" class="fo" data-act="theme" data-k="'+k[0]+'" aria-pressed="'+((c.th||"auto")===k[0])+'">'+k[1]+"</button>"});
-  $("thOpts").innerHTML=h;h="";$("skinOpts").innerHTML=[["","다이어리"],["file","서류철"]].map(k=>'<button type="button" class="fo" data-act="skin" data-k="'+k[0]+'" aria-pressed="'+((c.skin==="file"?"file":"")===k[0])+'">'+k[1]+"</button>").join("");
+  $("thOpts").innerHTML=h;h="";$("skinOpts").innerHTML=Object.keys(K).map(k=>'<button type="button" class="sw" data-act="skin" data-k="'+k+'" aria-pressed="'+(sk===k)+'"><i class="sk" style="background:linear-gradient('+K[k].i+');box-shadow:inset 0 0 0 1px rgba(20,26,46,.25)"></i>'+K[k].n+"</button>").join("");
   Object.keys(LOOK.F).forEach(k=>{h+='<button type="button" class="fo" data-act="font" data-k="'+k+'" aria-pressed="'+(c.font===k)+'">'+LOOK.F[k].n+"</button>"});
   $("fontOpts").innerHTML=h;h="";
   const mine=ui.name?colOf(ui.name)||"lav":"";
