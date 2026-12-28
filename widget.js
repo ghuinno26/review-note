@@ -159,7 +159,7 @@ function memosHtml() {
 }
 /* 위쪽 탭과 아래쪽 적는 칸 */
 function tabState() {
-  const n = { ev: S.events.filter(e => !e.done && e.date === TODAY).length, docs: S.docs.filter(d => !d.done).length, memos: S.memos.filter(m => !m.done).length };
+  const n = { ev: S.events.filter(e => !e.done && evOn(e, TODAY)).length, docs: S.docs.filter(d => !d.done).length, memos: S.memos.filter(m => !m.done).length };
   $("tabs").querySelectorAll("button").forEach(b => { b.setAttribute("aria-pressed", String(b.dataset.k === ui.tab)); b.querySelector("i").textContent = n[b.dataset.k] ? (b.dataset.k === "ev" ? "오늘 " : "") + n[b.dataset.k] : ""; });
   $("filt").hidden = ui.tab !== "docs";
 }
@@ -178,10 +178,13 @@ function evTime(t){
 }
 const ETK="(?:오전\\s*|오후\\s*)?\\d{1,2}(?::[0-5]\\d(?!\\d)|시(?!간)(?:\\s*[0-5]?\\d분|\\s*반(?![가-힣]))?)",ETR=ETK+"(?:\\s*[~∼-]\\s*"+ETK+")?",ET0=new RegExp("^("+ETR+")(?:에)?\\s+(\\S.*)$"),ET1=new RegExp("^(\\S.*?)\\s+("+ETR+")$");
 function evSplit(t){t=String(t||"").trim();let m=ET0.exec(t);if(m&&evTime(m[1])!=null)return [m[1],m[2]];m=ET1.exec(t);return m&&evTime(m[2])!=null?[m[2],m[1]]:["",t]}
+/* 여러 날 일정: 끝나는 날(end)이 있으면 그날까지 — 사이트와 같다 */
+const evEnd = e => /^\d{4}-\d{2}-\d{2}$/.test(e.end || "") && e.end > e.date ? e.end : e.date, sd = k => (parse(k).getMonth() + 1) + "." + parse(k).getDate();
+const evOn = (e, k) => !!e.date && e.date <= k && k <= evEnd(e);
 function evCmp(x, y) { const a = evTime(evSplit(x.title)[0] || x.title), b = evTime(evSplit(y.title)[0] || y.title); return (y.pin ? 1 : 0) - (x.pin ? 1 : 0) || (a == null ? 9999 : a) - (b == null ? 9999 : b) || (x.ts || 0) - (y.ts || 0); }
 function evTxt(e) { const s = evSplit(e.title); return (s[0] ? '<b class="et">' + esc(s[0]) + "</b> " : "") + esc(s[1]); }
 function evRow(e) {
-  return '<li class="ev"><button type="button" class="chk" data-act="done" data-id="' + esc(e.id) + '" aria-label="' + esc(e.title) + ' 완료로 표시">' + CHECK + '</button><span class="t">' + evTxt(e) + "</span>" + who(e.by) + pinB("events", e, e.title || "일정") + "</li>";
+  return '<li class="ev"><button type="button" class="chk" data-act="done" data-id="' + esc(e.id) + '" aria-label="' + esc(e.title) + ' 완료로 표시">' + CHECK + '</button><span class="t">' + evTxt(e) + (evEnd(e) > e.date ? "<small>" + sd(e.date) + " ~ " + sd(evEnd(e)) + "</small>" : "") + "</span>" + who(e.by) + pinB("events", e, e.title || "일정") + "</li>";
 }
 function render() {
   $("today").textContent = (parse(TODAY).getMonth() + 1) + "월 " + parse(TODAY).getDate() + "일 " + DOW[parse(TODAY).getDay()] + "요일";
@@ -191,7 +194,7 @@ function render() {
   if (ui.tab !== "ev") { put2(list, ui.tab === "docs" ? docsHtml() : memosHtml()); return; }
   const end = addDays(TODAY, DAYS - 1), days = {};
   const put = (k, kind, x) => { (days[k] = days[k] || { ev: [], dc: [] })[kind].push(x); };
-  S.events.forEach(e => { if (!e.done && e.date && e.date >= TODAY && e.date <= end) put(e.date, "ev", e); });
+  S.events.forEach(e => { if (!e.done && e.date && evEnd(e) >= TODAY && e.date <= end) put(e.date < TODAY ? TODAY : e.date, "ev", e); });
   const late = [];
   S.docs.forEach(d => {
     if (d.done || d.cal !== true) return;
