@@ -483,7 +483,7 @@ function evSave(f){
   if(document.activeElement&&f.contains(document.activeElement))document.activeElement.blur();
   if(t===was.title&&k===was.date&&z===oz){renderDay();evFocus(id);return}
   const put=v=>{const n=S.events.find(x=>x.id===id);if(!n)return;Object.assign(n,v);patch("events",id,v);if(!evOn(n,ui.sel)){ui.sel=evOn(n,at)?at:v.date;ui.month=ui.sel.slice(0,7)}renderCal();renderDay()};
-  put(z||oz?{title:t,date:k,end:z}:{title:t,date:k});logEv("evedit",e);evFocus(id);
+  put(z||oz||e.end?{title:t,date:k,end:z}:{title:t,date:k});logEv("evedit",e);evFocus(id);
   const later=t!==was.title?repLater(e):[];
   toast(k!==was.date||z!==oz?"일정을 "+(z?rngText(k,z):longDate(k))+"로 "+(z!==oz?"바꿨어요.":"옮겼어요."):"일정을 고쳤어요.",()=>put(was),"",later.length?{lab:"뒤 "+later.length+"개도 바꾸기",fn:()=>{later.forEach(x=>{const n=S.events.find(v=>v.id===x.id);if(n){n.title=t;patch("events",n.id,{title:t})}});renderCal();renderDay();toast("반복 일정 "+later.length+"개의 이름도 바꿨어요.")}}:null);
 }
@@ -1700,7 +1700,6 @@ function copyLink(){
 /* ---------- 목록 보기 방식: 목록 · 표 · 보드 (기기마다 기억) ---------- */
 const VSVG=d=>'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+"</svg>";
 const VIEWS=[["list","목록",VSVG('<path d="M5.5 3.8H14M5.5 8H14M5.5 12.2H14"/><path d="M2 3.8h.6M2 8h.6M2 12.2h.6"/>')],["table","표",VSVG('<rect x="1.8" y="2.6" width="12.4" height="10.8" rx="1.8"/><path d="M1.8 6.2h12.4M1.8 9.8h12.4M6 6.2v7.2"/>')],["board","보드",VSVG('<rect x="1.8" y="2.6" width="3.4" height="10.8" rx="1.2"/><rect x="6.3" y="2.6" width="3.4" height="7.4" rx="1.2"/><rect x="10.8" y="2.6" width="3.4" height="9" rx="1.2"/>')]];
-function viewOf(){return ui.view}
 function setView(k){if(!VIEWS.some(v=>v[0]===k))return;ui.view=k;lsSet(KEY+"-view",k==="list"?null:k);if(k==="board")ui.fSt="";ui.pg=1;renderList();listStart()}
 function viewHtml(){return '<div class="vw" role="group" aria-label="보기 방식">'+VIEWS.map(v=>'<button type="button" data-act="view" data-k="'+v[0]+'" aria-pressed="'+(ui.view===v[0])+'" title="'+v[1]+(FINE?"로 보기 (V)":"로 보기")+'">'+v[2]+"<span>"+v[1]+"</span></button>").join("")+"</div>"}
 const stKey=d=>d.done?"done":fixed(d)?"fixed":d.status;
@@ -1870,7 +1869,7 @@ window.addEventListener("blur",()=>dgEnd(false));
 /* 일정을 다른 날로 */
 function evMove(id,k,from){
   const e=S.events.find(v=>v.id===id);if(!e||!/^\d{4}-\d{2}-\d{2}$/.test(k))return;const mu=evMulti(e),at=mu&&from&&evOn(e,from)?from:e.date,gap=dGap(at,k);if(!gap)return;
-  const was=mu?{date:e.date,end:e.end}:{date:e.date},to=mu?{date:dAdd(e.date,gap),end:dAdd(e.end,gap)}:{date:k},big=ui.big,m=ui.month;
+  const was=mu?{date:e.date,end:e.end}:{date:e.date},to=mu?{date:dAdd(e.date,gap),end:dAdd(e.end,gap)}:e.end?{date:k,end:""}:{date:k},big=ui.big,m=ui.month;
   const put=(v,s)=>{const n=S.events.find(x=>x.id===id);if(!n)return;Object.assign(n,v);patch("events",id,v);if(!big)ui.sel=s;renderCal();renderDay()};
   put(to,k);ui.month=m;logEv("evedit",e);renderCal();renderDay();toast("'"+(e.title.length>16?e.title.slice(0,15)+"…":e.title)+"' 일정을 "+(mu?rngText(to.date,to.end):longDate(k))+"로 옮겼어요.",()=>{const n=S.events.find(x=>x.id===id);if(n&&n.date===to.date&&(!mu||n.end===to.end))put(was,at);else if(n)toast(KEPT+".")});
 }
@@ -2208,7 +2207,7 @@ document.addEventListener("change",e=>{
   const t=e.target;if(t.id==="bkIn"){if(t.files&&t.files[0])bkRead(t.files[0]).catch(x=>{console.error(x);toast("파일을 읽지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.")});return}if(t.name==="rp"){repPaint(t.form,true);return}if(t.name==="ru"){repPaint(t.form);return}
   if(t.name==="re"){const g=rngNow();if(g){g.b=/^20\d\d-\d{2}-\d{2}$/.test(t.value)&&t.value>g.a&&dGap(g.a,t.value)<RNGMAX?t.value:"";rngShow()}return}
   /* 일정 고치기에서 시작하는 날을 바꾸면 끝나는 날도 같은 길이만큼 따라간다 */
-  if(t.name==="d"&&t.form&&t.form.classList.contains("evf")){const z=t.form.elements.e,o=t.dataset.o||t.defaultValue;if(/^20\d\d-\d{2}-\d{2}$/.test(t.value)){if(z.value&&z.value>=o)z.value=dAdd(t.value,dGap(o,z.value));t.dataset.o=t.value}return}
+  if(t.name==="d"&&t.form&&t.form.classList.contains("evf")){const z=t.form.elements.e,o=t.dataset.o||t.defaultValue;if(/^20\d\d-\d{2}-\d{2}$/.test(t.value)){if(z.value&&z.value>=o)z.value=dAdd(t.value,dGap(o,z.value));t.dataset.o=t.value;if(ui.evEd){ui.evEd.date=t.value;ui.evEd.end=z.value}}return}
   if(t.id==="pkDept"&&t.value){const v=t.value;t.value="";bulk(d=>d.dept===v?null:{dept:v},n=>n+"건의 부서를 "+v+ro(v)+" 바꿨어요.","edit",(d,o)=>["dept","부서 "+(o.dept||"없음")+" → "+v],"고른 서류가 모두 이미 "+v+"예요.");return}
   if(t.id==="pkDate"&&/^20\d\d-\d{2}-\d{2}$/.test(t.value)){const v=t.value;t.value="";bulk(d=>d.date===v?null:{date:v},(n,l)=>{const c=l.filter(x=>{const d=docOf(x[0]);return d&&d.cal&&!d.due}).length;return n+"건의 처리일을 "+mdText(v)+"로 바꿨어요."+(c?" 달력에 넣은 "+c+"건도 그날로 옮겨졌어요.":"")},"edit",(d,o)=>["date","처리일 "+(o.date?shortDate(o.date):"없음")+" → "+shortDate(v)],"고른 서류가 모두 이미 그 날짜예요.")}
 });
@@ -2576,7 +2575,7 @@ document.addEventListener("input",e=>{
   if(t.id==="cmdQ"){cm.q=t.value;cm.i=0;cmdRender();return}
   if(t.id==="favIn"){ui.favEd=t.value;return}
   if(t.id==="didTx"){ui.didTx=t.value;return}
-  if(ui.evEd&&t.closest(".evf")){if(t.name==="t")ui.evEd.title=t.value;else if(t.value)ui.evEd.date=t.value;return}
+  if(ui.evEd&&t.closest(".evf")){if(t.name==="t")ui.evEd.title=t.value;else if(t.name==="e")ui.evEd.end=t.value;else if(t.value)ui.evEd.date=t.value;return}
   if(t.id==="tkQ"){ui.tq=t.value;const l=$("tkList");if(l){l.innerHTML=talkHtml();if(ui.tq.trim())l.scrollTop=0;else talkBottom()}return}
   if(t.id==="listQ"){ui.lq=t.value;ui.pg=1;renderList();if(ui.tab===MEMO)renderMemos(true);listStart();return}
   if(t.id==="topQ"){ui.q=t.value;renderTopRes();$("topRes").scrollTop=0;return}
