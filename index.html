@@ -739,7 +739,7 @@ mark{background:var(--s-again);color:var(--s-again-ink);border-radius:3px;paddin
 <div class="ctx" id="ctx" role="menu" aria-label="서류 메뉴" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script type="module" src="app.js?v=81"></script>
+<script type="module" src="app.js?v=82"></script>
 <script>
 /* 프로그램(app.js)이나 저장소 라이브러리를 못 불러오면 빈 화면만 남는다. 그때 무슨 일인지 알려 준다 */
 (function(){var s=document.querySelector('script[type="module"]'),b=document.getElementById("bootBar");
@@ -1290,6 +1290,13 @@ body.rging,body.rging *{cursor:cell!important;user-select:none!important;-webkit
 .evf .evd{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px}.evf .evd i{font-style:normal;color:var(--muted)}.evf .evd input{flex:1 1 112px;font-size:13px;padding:0 8px}
 [data-skin="cobalt"] .day .bnd{border-radius:7px}[data-skin="cobalt"] .day .bnd.l{border-top-left-radius:0;border-bottom-left-radius:0}[data-skin="cobalt"] .day .bnd.r{border-top-right-radius:0;border-bottom-right-radius:0}
 [data-skin="cobalt"] .day.rgs.ra::after{border-radius:7px 0 0 7px}[data-skin="cobalt"] .day.rgs.rb::after{border-radius:0 7px 7px 0}
+
+/* ---------- 표: 고정한 서류는 목록처럼 펜을 긋고, 줄 전체를 옅게 칠한다 ---------- */
+.tb-l tr.pinned:not(.on):not(:hover){background:color-mix(in srgb,var(--accent) 5%,var(--paper))}
+[data-skin="pop"] .tb-l tr.pinned:not(.on):not(:hover){background:color-mix(in srgb,var(--yel) 13%,var(--paper))}
+.tb-l tr.pinned td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+.tb-l tr.pinned .tt-b b{font-weight:700}
+.tt-b .pen{margin-left:0}
 </style>
 </body>
 </html>
