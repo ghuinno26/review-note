@@ -739,7 +739,7 @@ mark{background:var(--s-again);color:var(--s-again-ink);border-radius:3px;paddin
 <div class="ctx" id="ctx" role="menu" aria-label="서류 메뉴" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script type="module" src="app.js?v=82"></script>
+<script type="module" src="app.js?v=83"></script>
 <script>
 /* 프로그램(app.js)이나 저장소 라이브러리를 못 불러오면 빈 화면만 남는다. 그때 무슨 일인지 알려 준다 */
 (function(){var s=document.querySelector('script[type="module"]'),b=document.getElementById("bootBar");
@@ -1297,6 +1297,8 @@ body.rging,body.rging *{cursor:cell!important;user-select:none!important;-webkit
 .tb-l tr.pinned td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
 .tb-l tr.pinned .tt-b b{font-weight:700}
 .tt-b .pen{margin-left:0}
+/* 내가 본 뒤 바뀐 서류의 빨간 점: 표와 보드에서는 건명 바로 앞에 */
+.tt-b .nwd{position:static;margin:7px 6px 0 0}.cd-t .nwd{position:static;display:inline-block;margin-right:6px;vertical-align:2px}
 </style>
 </body>
 </html>
