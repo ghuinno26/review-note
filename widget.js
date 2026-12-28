@@ -164,7 +164,7 @@ function tabState() {
   $("filt").hidden = ui.tab !== "docs";
 }
 function barState() {
-  const m = ui.tab === "memos"; $("add").hidden = ui.tab === "docs"; $("addDate").hidden = m;
+  const m = ui.tab === "memos"; $("add").hidden = ui.tab === "docs"; $("addWhen").hidden = m;
   const t = $("addText"); t.placeholder = m ? "메모 적기" : "일정 적기"; t.setAttribute("aria-label", t.placeholder); t.maxLength = m ? 2000 : 80;
 }
 function docRow(d, late) {
@@ -180,6 +180,20 @@ const ETK="(?:오전\\s*|오후\\s*)?\\d{1,2}(?::[0-5]\\d(?!\\d)|시(?!간)(?:\\
 function evSplit(t){t=String(t||"").trim();let m=ET0.exec(t);if(m&&evTime(m[1])!=null)return [m[1],m[2]];m=ET1.exec(t);return m&&evTime(m[2])!=null?[m[2],m[1]]:["",t]}
 /* 여러 날 일정: 끝나는 날(end)이 있으면 그날까지 — 사이트와 같다 */
 const evEnd = e => /^\d{4}-\d{2}-\d{2}$/.test(e.end || "") && e.end > e.date ? e.end : e.date, sd = k => (parse(k).getMonth() + 1) + "." + parse(k).getDate();
+const RNGMAX = 92, dGap = (x, y) => Math.round((parse(y) - parse(x)) / 864e5);
+/* 글에서 기간을 읽는다: 1/7~1/8, 1.7~8, 1월 7일~8일, 12/30부터 1/2까지. {a:첫날, b:끝나는 날, t:기간을 뺀 글} 또는 null
+   연도가 없으면 오늘과 가장 가까운 해로 본다. 1.5~2.5시간처럼 소수로 보이는 것은 넘긴다 */
+const QSPAN=/(^|[^\d.\/:~-])(?:(\d{4}|\d{2})[.\/]\s?)?(\d{1,2})([.\/]|월)\s?(\d{1,2})일?\.?(?:\([일월화수목금토]\))?\s*([~∼～〜–—-]|부터)\s*(?:(?:(?:\d{4}|\d{2})[.\/]\s?)?(\d{1,2})(?:[.\/]|월)\s?)?(\d{1,2})(일?)\.?(?:\([일월화수목금토]\))?(?:까지)?(?![\d:\/~]|\.\d)(\s*(?:시간(?!표)|%|(?:분|배|점|만|천|억|원|명|개|건|kg|cm|km|m)(?![가-힣A-Za-z])))?/;
+function yearNear(mo,d){const t=parse(TODAY),c=[-1,0,1].map(n=>new Date(t.getFullYear()+n,mo-1,d)).filter(v=>v.getMonth()===mo-1).sort((p,q)=>Math.abs(p-t)-Math.abs(q-t))[0];return c?ymd(c):""}
+function qspan(s){
+  s=String(s||"").normalize("NFC");const m=s.match(QSPAN);if(!m)return null;
+  const mo=+m[3],d=+m[5],m2=m[7]?+m[7]:mo,d2=+m[8];if(m[10]&&m[4]===".")return null;if(/[–—-]/.test(m[6])&&!m[7]&&!m[9])return null;
+  if(mo<1||mo>12||m2<1||m2>12||d<1||d2<1||d>31||d2>31)return null;
+  const mk=(y,p,q)=>{const v=new Date(y,p-1,q);return v.getMonth()===p-1?ymd(v):""},x=m[2]?mk(+m[2]<100?2000+ +m[2]:+m[2],mo,d):yearNear(mo,d);if(!x)return null;
+  let y=mk(+x.slice(0,4),m2,d2);if(y&&y<x&&m[7])y=mk(+x.slice(0,4)+1,m2,d2);if(!y||y<=x||dGap(x,y)>=RNGMAX)return null;
+  const t=(s.slice(0,m.index)+m[1]+" "+(m[10]||"")+s.slice(m.index+m[0].length)).replace(/[([]\s*[)\]]/g," ").replace(/\s+/g," ").replace(/^[\s,·:]+|[\s,·:]+$/g,"");
+  return {a:x,b:y,t:t};
+}
 const evOn = (e, k) => !!e.date && e.date <= k && k <= evEnd(e);
 function evCmp(x, y) { const a = evTime(evSplit(x.title)[0] || x.title), b = evTime(evSplit(y.title)[0] || y.title); return (y.pin ? 1 : 0) - (x.pin ? 1 : 0) || (a == null ? 9999 : a) - (b == null ? 9999 : b) || (x.ts || 0) - (y.ts || 0); }
 function evTxt(e) { const s = evSplit(e.title); return (s[0] ? '<b class="et">' + esc(s[0]) + "</b> " : "") + esc(s[1]); }
@@ -234,11 +248,15 @@ function addEvent(e) {
     const m = { text: v, by: ui.name, ts: clock() }, mid = uid(); S.memos.push(Object.assign({ id: mid }, m)); render();
     setDoc(doc(db, "rooms", ui.room, "memos", mid), Object.assign({ ut: serverTimestamp() }, m)).catch(failed); t.value = ""; t.focus(); $("main").scrollTop = 0; return;
   }
-  const ev = { date, title: v.slice(0, 80), done: false, by: ui.name, ts: clock() }, id = uid();
+  /* 끝나는 날은 아래 칸에서 고르거나, 글에 1/7~1/8처럼 적는다. 칸에서 고른 것이 먼저다 */
+  let end = $("addEnd").value; if (end && end < date) { $("addEnd").focus(); toast("끝나는 날이 시작하는 날보다 빨라요."); return; } if (end === date) end = "";
+  if (end && dGap(date, end) >= RNGMAX) { $("addEnd").focus(); toast("한 일정은 " + RNGMAX + "일까지 적을 수 있어요."); return; }
+  const q = end ? null : qspan(v); if (q && !q.t) { t.focus(); toast("무슨 일정인지도 함께 적어 주세요."); return; }
+  const on = q ? q.a : date, to = q ? q.b : end, ev = Object.assign({ date: on, title: (q ? q.t : v).slice(0, 80), done: false, by: ui.name, ts: clock() }, to ? { end: to } : {}), id = uid();
   S.events.push(Object.assign({ id }, ev)); render();
-  setDoc(doc(db, "rooms", ui.room, "events", id), Object.assign({ ut: serverTimestamp() }, ev)).then(() => log("ev", { ref: id, title: ev.title, date })).catch(err => { console.error(err); toast("저장하지 못했어요. 인터넷 연결을 확인해 주세요."); });
-  t.value = ""; t.focus();
-  if (date > addDays(TODAY, DAYS - 1)) toast((parse(date).getMonth() + 1) + "." + parse(date).getDate() + " 일정으로 적었어요. 2주 뒤라 사이트 달력에서 보여요.");
+  setDoc(doc(db, "rooms", ui.room, "events", id), Object.assign({ ut: serverTimestamp() }, ev)).then(() => log("ev", Object.assign({ ref: id, title: ev.title, date: on }, to ? { end: to } : {}))).catch(err => { console.error(err); toast("저장하지 못했어요. 인터넷 연결을 확인해 주세요."); });
+  t.value = ""; $("addEnd").value = ""; endNil(); t.focus();
+  const far = on > addDays(TODAY, DAYS - 1); if (far || to) toast(sd(on) + (to ? " ~ " + sd(to) : "") + " 일정으로 적었어요." + (far ? " 2주 뒤라 사이트 달력에서 보여요." : ""));
 }
 function failed(err) { console.error(err); toast("저장하지 못했어요. 인터넷 연결을 확인해 주세요."); }
 function patch(c, id, p) {
@@ -327,6 +345,10 @@ if (host) {
 $("gate").addEventListener("submit", tryGate);
 $("add").addEventListener("submit", addEvent);
 $("addDate").value = TODAY; $("addDate").min = TODAY;
+$("addDate").addEventListener("change", () => { const e = $("addEnd"); if (e.value && e.value <= $("addDate").value) e.value = ""; endNil(); });
+/* 비어 있을 때는 날짜 틀 대신 '끝나는 날'이라고 보여 준다 */
+function endNil() { $("addEnd").classList.toggle("nil", !$("addEnd").value); }
+["input", "change", "blur"].forEach(k => $("addEnd").addEventListener(k, endNil)); endNil();
 ui.offline = navigator.onLine === false;
 try { db = getFirestore(initializeApp(CFG)); } catch (e) { console.error(e); ui.failed = true; }
 render(); setDot(); syncClock();
