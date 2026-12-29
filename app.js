@@ -2560,7 +2560,7 @@ function cmPreview(){
 function cmApply(){
   const r=cmRead;cmRead=null;$("ask").close();if(!r||!Object.keys(r.q).length)return;const a=r.l.reduce((s,x)=>s+x.add,0),f=r.l.reduce((s,x)=>s+(x.names?x.fix:0),0),nw=r.l.filter(x=>x.fresh).length,was=cmPut(r.q);ui.cmNew=false;ui.cmS="";
   r.l.forEach(x=>{const c=cmAll().find(v=>v.n===x.n);if(c)cmLog(c.id,["paste",x.add?"위원 "+x.add+"명 추가":x.fresh?"위원회 추가":"명단 고침"])});renderTabs();renderCmts(true);
-  toast([nw?"위원회 "+nw+"개":"",a?"위원 "+a+"명":""].filter(Boolean).join(", ")+(nw||a?"을 넣었어요.":"")+(f?(nw||a?" ":"")+f+"명은 내용을 고쳤어요.":!nw&&!a?"정원을 고쳤어요.":""),()=>{cmPut(was);renderTabs();if(ui.tab===CMT)renderCmts(true)});
+  toast([nw?"위원회 "+nw+"개":"",a?"위원 "+a+"명":""].filter(Boolean).join(", ")+(nw||a?(a?"을":"를")+" 넣었어요.":"")+(f?(nw||a?" ":"")+f+"명은 내용을 고쳤어요.":!nw&&!a?"정원을 고쳤어요.":""),()=>{cmPut(was);renderTabs();if(ui.tab===CMT)renderCmts(true)});
 }
 /* 엑셀로 내보낼 표 세 장 */
 function cmSheets(){
